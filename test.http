@@ -1,0 +1,171 @@
+### Register a new student
+POST http://localhost:5000/api/users/register
+Content-Type: application/json
+
+{
+    "name": "Hash Test Student",
+    "email": "hash@student.com",
+    "password": "123456",
+    "role": "student"
+}
+
+### User Login
+POST http://localhost:5000/api/users/login
+Content-Type: application/json
+
+{
+    "email": "hash@student.com",
+    "password": "123456"
+}
+
+### Add a college bus
+POST http://localhost:5000/api/vehicles
+Content-Type: application/json
+
+{
+    "vehicle_number": "BUS-001",
+    "vehicle_type": "college_bus"
+}
+
+### Get all vehicles
+GET http://localhost:5000/api/vehicles
+
+### ============================================================================
+### LIVE GPS TELEMETRY & MAP MATCHING TESTS (Route 5 Corridor)
+### ============================================================================
+
+### 1. GPS Ping - Stop 1: Main Gate (BUS-001)
+POST http://localhost:5000/api/locations
+Content-Type: application/json
+
+{
+    "vehicle_id": 1,
+    "latitude": 26.912383,
+    "longitude": 75.787311,
+    "speed": 22.5,
+    "heading": 55
+}
+
+### 2. GPS Ping - Tulsi Setu Midpoint (BUS-001)
+POST http://localhost:5000/api/locations
+Content-Type: application/json
+
+{
+    "vehicle_id": 1,
+    "latitude": 26.912813,
+    "longitude": 75.788245,
+    "speed": 28.0,
+    "heading": 55
+}
+
+### 3. GPS Ping - Tulsi Setu East Corridor (BUS-001)
+POST http://localhost:5000/api/locations
+Content-Type: application/json
+
+{
+    "vehicle_id": 1,
+    "latitude": 26.913341,
+    "longitude": 75.789913,
+    "speed": 30.0,
+    "heading": 55
+}
+
+### 4. GPS Ping - Approaching Stop 2: Student Union (BUS-001)
+POST http://localhost:5000/api/locations
+Content-Type: application/json
+
+{
+    "vehicle_id": 1,
+    "latitude": 26.914559,
+    "longitude": 75.790821,
+    "speed": 18.0,
+    "heading": 60
+}
+
+### 5. GPS Ping - Off-Road Coordinate (Testing Raw GPS Fallback)
+POST http://localhost:5000/api/locations
+Content-Type: application/json
+
+{
+    "vehicle_id": 1,
+    "latitude": 26.975000,
+    "longitude": 75.845000,
+    "speed": 15.0,
+    "heading": 0
+}
+
+### 6. Validation Test: Invalid Coordinates (Expected: 400 Bad Request)
+POST http://localhost:5000/api/locations
+Content-Type: application/json
+
+{
+    "vehicle_id": 1,
+    "latitude": 999.0,
+    "longitude": 75.7900,
+    "speed": 20.0,
+    "heading": 0
+}
+
+### 7. Validation Test: Unknown Vehicle ID (Expected: 404 Not Found)
+POST http://localhost:5000/api/locations
+Content-Type: application/json
+
+{
+    "vehicle_id": 999999,
+    "latitude": 26.9124,
+    "longitude": 75.7873,
+    "speed": 20.0,
+    "heading": 0
+}
+
+### ============================================================================
+### PHASE 5 ETA ENDPOINTS
+### ============================================================================
+
+### Get Live ETA for Vehicle 1
+GET http://localhost:5000/api/vehicles/1/eta
+
+### Get Live Route ETA and Stop Arrivals for Route 5
+GET http://localhost:5000/api/routes/5/eta
+
+### ============================================================================
+### VEHICLE & ROUTE STATUS CONTROLS
+### ============================================================================
+
+### Set BUS-001 to IDLE status (PUT)
+PUT http://localhost:5000/api/vehicles/1/status
+Content-Type: application/json
+
+{
+    "status": "IDLE"
+}
+
+### Set BUS-001 to ACTIVE status (PUT)
+PUT http://localhost:5000/api/vehicles/1/status
+Content-Type: application/json
+
+{
+    "status": "ACTIVE"
+}
+
+### Set BUS-001 to OFFLINE status (PUT)
+PUT http://localhost:5000/api/vehicles/1/status
+Content-Type: application/json
+
+{
+    "status": "OFFLINE"
+}
+
+### ============================================================================
+### NEW ROUTE: PANI PECH – JECRC UNIVERSITY ROUTE
+### ============================================================================
+
+### Get Route Details for Route 6 (Pani Pech – JECRC University Route)
+GET http://localhost:5000/api/routes/6
+
+### Get Stops for Route 6
+GET http://localhost:5000/api/routes/6/stops
+
+### Get Live Route ETA and Stop Arrivals for Route 6
+GET http://localhost:5000/api/routes/6/eta
+

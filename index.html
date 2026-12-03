@@ -1,0 +1,3185 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartTrack - Transportation & Live Tracking</title>
+
+    <!-- Socket.IO -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.8.1/socket.io.min.js"></script>
+
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            color: #222;
+        }
+
+        /* Header */
+        header {
+            background: #1f2937;
+            color: white;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        header .brand h1 {
+            margin: 0;
+            font-size: 26px;
+            letter-spacing: -0.5px;
+        }
+
+        header .brand p {
+            margin: 4px 0 0;
+            font-size: 13px;
+            opacity: 0.8;
+        }
+
+        .auth-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.12);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+
+        .badge-role {
+            font-size: 11px;
+            text-transform: uppercase;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background: #3b82f6;
+            color: white;
+        }
+
+        .badge-admin { background: #8b5cf6; }
+        .badge-driver { background: #f59e0b; color: #111; }
+        .badge-student { background: #10b981; }
+
+        /* Main Container */
+        .container {
+            padding: 20px;
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        /* Navigation Tabs */
+        .nav-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e5e7eb;
+            background: white;
+            padding: 10px 15px 0;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 12px 20px;
+            font-size: 15px;
+            font-weight: bold;
+            color: #6b7280;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover {
+            color: #2563eb;
+        }
+
+        .tab-btn.active {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Status & Alert Banners */
+        .status-card {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        #status {
+            margin: 0;
+            font-weight: bold;
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-weight: bold;
+            display: none;
+        }
+
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+
+        /* Driver Console Card */
+        .driver-card {
+            background: #fffbeb;
+            border: 2px solid #fde68a;
+            padding: 18px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(245, 158, 11, 0.1);
+        }
+
+        .driver-card h3 {
+            margin: 0 0 10px;
+            color: #92400e;
+        }
+
+        .driver-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        /* Dashboard Cards */
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 18px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .card h3 {
+            margin: 0 0 8px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .card p {
+            margin: 0;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        /* Map & Fleet */
+        .map-container {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .map-container h2 {
+            margin-top: 0;
+        }
+
+        #map {
+            height: 550px;
+            min-height: 550px;
+            width: 100%;
+            border-radius: 8px;
+            background: #e2e8f0;
+            position: relative;
+            z-index: 1;
+        }
+
+        .fleet-container {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .fleet-container h2 {
+            margin-top: 0;
+        }
+
+        .vehicle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin-top: 8px;
+            background: #f4f6f8;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .vehicle-row:hover {
+            transform: scale(1.01);
+        }
+
+        .vehicle-row.selected {
+            transform: scale(1.02);
+            border: 2px solid #2563eb;
+        }
+
+        .vehicle-name {
+            font-weight: bold;
+        }
+
+        /* Management UI Panels */
+        .mgmt-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            margin-bottom: 20px;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .panel-header h2 {
+            margin: 0;
+        }
+
+        /* Buttons */
+        .btn {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn:hover { background: #1d4ed8; }
+        .btn-secondary { background: #6b7280; }
+        .btn-secondary:hover { background: #4b5563; }
+        .btn-success { background: #10b981; }
+        .btn-success:hover { background: #059669; }
+        .btn-warning { background: #f59e0b; color: #111; }
+        .btn-warning:hover { background: #d97706; }
+        .btn-danger { background: #dc2626; }
+        .btn-danger:hover { background: #b91c1c; }
+        .btn-sm { padding: 6px 12px; font-size: 13px; }
+
+        /* Form Controls */
+        .form-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .form-group {
+            flex: 1;
+            min-width: 200px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-weight: bold;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+
+        .form-control {
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+        }
+
+        .filter-bar {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        /* Tables */
+        .table-responsive {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        th {
+            background: #f9fafb;
+            font-size: 13px;
+            color: #4b5563;
+            text-transform: uppercase;
+        }
+
+        tr:hover { background: #f9fafb; }
+
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-card {
+            background: white;
+            border-radius: 10px;
+            width: 100%;
+            max-width: 440px;
+            padding: 24px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            animation: fadeIn 0.2s ease-out;
+        }
+
+        .modal-card h2 {
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+
+        .modal-card .form-group {
+            margin-bottom: 15px;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Password Visibility Toggle */
+        .password-input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            width: 100%;
+        }
+
+        .password-input-wrapper .form-control {
+            width: 100%;
+            padding-right: 42px;
+        }
+
+        .password-toggle-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 6px;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: color 0.15s, background-color 0.15s;
+        }
+
+        .password-toggle-btn:hover {
+            color: #1f2937;
+            background-color: #f3f4f6;
+        }
+
+        .password-toggle-btn:focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .cards { grid-template-columns: repeat(2, 1fr); }
+            .grid-2col { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 600px) {
+            .cards { grid-template-columns: 1fr; }
+            #map { height: 400px; }
+            header { flex-direction: column; align-items: flex-start; }
+        }
+
+        /* ── Phase 4: Route Visualization ── */
+        #map-legend {
+            display: flex;
+            gap: 20px;
+            padding: 10px 2px 2px;
+            font-size: 13px;
+            color: #4b5563;
+            flex-wrap: wrap;
+            border-top: 1px solid #e5e7eb;
+            margin-top: 8px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-stop {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 3px solid #2563eb;
+            flex-shrink: 0;
+        }
+
+        .legend-line {
+            display: inline-block;
+            width: 24px;
+            height: 4px;
+            background: #2563eb;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Header with Authentication Status -->
+    <header>
+        <div class="brand">
+            <h1>SmartTrack</h1>
+            <p>Smart College Transportation & Live Tracking</p>
+        </div>
+
+        <div class="auth-bar" id="auth-bar">
+            <!-- Rendered dynamically: login/register buttons or user pill -->
+            <button class="btn btn-sm" onclick="openLoginModal()">🔐 Login</button>
+            <button class="btn btn-sm btn-secondary" onclick="openRegisterModal()">📝 Register</button>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs" id="main-nav-tabs">
+            <button class="tab-btn active" id="tab-btn-tracking" onclick="switchTab('live-tracking')">📍 Live Tracking</button>
+            <button class="tab-btn" id="tab-btn-vehicles" onclick="switchTab('vehicles-mgmt')">🚌 Vehicle Management</button>
+            <button class="tab-btn" id="tab-btn-routes" onclick="switchTab('routes-mgmt')">🗺️ Route & Bus Stops</button>
+        </div>
+
+        <!-- Connection & Guest Notice -->
+        <div class="status-card">
+            <p id="status">Connecting to server...</p>
+            <div id="role-notice" style="font-size:13px; color:#4b5563;">
+                Viewing as: <strong>Guest</strong> (Read-only)
+            </div>
+        </div>
+
+        <!-- Driver Shift Panel (Displayed if logged-in user is a Driver) -->
+        <div id="driver-console" class="driver-card" style="display:none;">
+            <h3>🚍 Driver Shift Console</h3>
+            <p id="driver-bus-info" style="margin: 0; font-size: 15px;">Loading assigned vehicle...</p>
+            <div class="driver-actions">
+                <button class="btn btn-sm btn-success" id="btn-start-shift" onclick="setDriverStatus('ACTIVE')">🟢 Start Shift (Active)</button>
+                <button class="btn btn-sm btn-warning" id="btn-idle-shift" onclick="setDriverStatus('IDLE')">🟡 Take Break (Idle)</button>
+                <button class="btn btn-sm btn-secondary" onclick="sendDriverLocationUpdate()">📡 Transmit GPS Ping</button>
+            </div>
+        </div>
+
+        <!-- Notification Banners -->
+        <div id="alert-success" class="alert alert-success"></div>
+        <div id="alert-error" class="alert alert-error"></div>
+
+        <!-- TAB 1: LIVE TRACKING -->
+        <div id="live-tracking" class="tab-content active">
+
+            <!-- GPS Simulation Control Bar -->
+            <div class="simulation-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:16px 20px; margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; box-shadow:0 1px 4px rgba(0,0,0,0.06);">
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <div style="font-weight:700; font-size:15px; color:#1e293b; display:flex; align-items:center; gap:6px;">
+                        🛰️ <span>GPS Simulator</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <label for="sim-vehicle-select" style="font-size:13px; font-weight:600; color:#475569; margin:0;">Vehicle:</label>
+                        <select id="sim-vehicle-select" class="form-control" style="padding:6px 10px; font-size:13px; border-radius:6px; min-width:140px; border:1px solid #cbd5e1; height:auto; margin:0;" onchange="onSimVehicleChanged()">
+                            <option value="1">BUS-001</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <label for="sim-speed-select" style="font-size:13px; font-weight:600; color:#475569; margin:0;">Speed:</label>
+                        <select id="sim-speed-select" class="form-control" style="padding:6px 10px; font-size:13px; border-radius:6px; min-width:115px; border:1px solid #cbd5e1; height:auto; margin:0;">
+                            <option value="1">1x (Realistic)</option>
+                            <option value="2">2x (Moderate)</option>
+                            <option value="5" selected>5x (Fast Pace)</option>
+                            <option value="10">10x (Express)</option>
+                            <option value="25">25x (Demo Pace)</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <label for="sim-dwell-select" style="font-size:13px; font-weight:600; color:#475569; margin:0;">Stop Wait:</label>
+                        <select id="sim-dwell-select" class="form-control" style="padding:6px 10px; font-size:13px; border-radius:6px; min-width:95px; border:1px solid #cbd5e1; height:auto; margin:0;">
+                            <option value="3">3 sec</option>
+                            <option value="5" selected>5 sec</option>
+                            <option value="10">10 sec</option>
+                            <option value="0">0 sec (No wait)</option>
+                        </select>
+                    </div>
+                    <span id="sim-status-badge" style="background:#f1f5f9; color:#64748b; padding:4px 10px; border-radius:12px; font-size:12px; font-weight:600; border:1px solid #e2e8f0;">⚪ Idle</span>
+                    <span id="sim-info-text" style="font-size:12px; color:#64748b;">Ready to simulate route telemetry</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <button id="btn-start-sim" class="btn btn-sm btn-success" onclick="startGpsSimulation()" style="background:#16a34a; border-color:#16a34a; color:#ffffff; font-weight:600; padding:8px 16px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                        ▶️ Start Simulation
+                    </button>
+                    <button id="btn-stop-sim" class="btn btn-sm btn-danger" onclick="stopGpsSimulation()" disabled style="background:#94a3b8; border-color:#94a3b8; color:#ffffff; font-weight:600; padding:8px 16px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; cursor:not-allowed; opacity:0.6;">
+                        ⏹️ Stop Simulation
+                    </button>
+                </div>
+            </div>
+
+            <!-- Information Cards -->
+            <div class="cards">
+                <div class="card">
+                    <h3>🚌 Vehicle</h3>
+                    <p id="vehicle">Waiting...</p>
+                </div>
+                <div class="card">
+                    <h3>📍 Latitude</h3>
+                    <p id="latitude">--</p>
+                </div>
+                <div class="card">
+                    <h3>📍 Longitude</h3>
+                    <p id="longitude">--</p>
+                </div>
+                <div class="card">
+                    <h3>💨 Speed</h3>
+                    <p id="speed">-- km/h</p>
+                </div>
+                <div class="card">
+                    <h3>🧭 Direction</h3>
+                    <p id="heading">--°</p>
+                </div>
+                <div class="card">
+                    <h3>🚏 Next Stop ETA</h3>
+                    <p id="next-stop-eta" style="font-size: 16px;">--</p>
+                </div>
+                <div class="card">
+                    <h3>🕐 Last Updated</h3>
+                    <p id="updated">--</p>
+                </div>
+            </div>
+
+            <!-- Fleet Panel -->
+            <div class="fleet-container">
+                <h2>🚌 Active Vehicles</h2>
+                <div id="fleet-list">
+                    <p>Loading vehicle data...</p>
+                </div>
+            </div>
+
+            <!-- Map -->
+            <div class="map-container">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+                    <h2 style="margin:0;">📍 Live Vehicle Location</h2>
+                    <div id="route-map-panel" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <label for="route-map-selector" style="font-weight:bold; font-size:14px; white-space:nowrap; color:#374151;">🗺️ Show Route:</label>
+                        <select id="route-map-selector" class="form-control" style="min-width:200px; max-width:320px;" onchange="onRouteMapSelected()">
+                            <option value="">— Buses only —</option>
+                        </select>
+                        <span id="route-map-info" style="font-size:13px; color:#6b7280;"></span>
+                    </div>
+                </div>
+                <div id="map"></div>
+                <div id="map-legend">
+                    <div class="legend-item">🚌 <span>Live Bus</span></div>
+                    <div class="legend-item">🚩 <span>Route Start</span></div>
+                    <div class="legend-item"><span class="legend-stop"></span> Student Pickup</div>
+                    <div class="legend-item">🔶 <span>Route Waypoint</span></div>
+                    <div class="legend-item">🏁 <span>Destination</span></div>
+                    <div class="legend-item"><span class="legend-line"></span> Road Path</div>
+                </div>
+            </div>
+
+            <!-- TAB 1 - SECTION 3: Arrival Information & Live ETA Board (Phase 5) -->
+            <div class="eta-container" id="eta-container" style="background:white; padding:18px; border-radius:10px; margin-top:20px; box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px; border-bottom:1px solid #e5e7eb; padding-bottom:10px;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <h2 style="margin:0; font-size:18px;">⏱️ Arrival Information & Upcoming Stops</h2>
+                        <span id="eta-active-route-label" style="background:#eff6ff; color:#1d4ed8; font-size:12px; font-weight:600; padding:3px 10px; border-radius:12px;">Route: None selected</span>
+                    </div>
+                    <div id="eta-disclaimer-text" style="font-size:12px; color:#6b7280; font-style:italic;">
+                        ℹ️ Estimated routing duration based on road distance; not live traffic-based ETA.
+                    </div>
+                </div>
+                <div id="eta-board-content">
+                    <p style="color:#6b7280; margin:0;">Select a route from the dropdown above or click an active vehicle to view upcoming stops and live arrival estimates.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: VEHICLE MANAGEMENT (Admin Restricted) -->
+        <div id="vehicles-mgmt" class="tab-content">
+            <div class="mgmt-panel">
+                <div class="panel-header">
+                    <h2>🚌 Vehicle Management</h2>
+                    <button class="btn" id="btn-add-vehicle" onclick="showVehicleForm()">+ Add New Vehicle</button>
+                </div>
+
+                <div id="admin-required-v-banner" style="display:none; background:#fee2e2; color:#991b1b; padding:12px; border-radius:6px; margin-bottom:15px; font-weight:bold;">
+                    🔒 Administrator privileges required to manage vehicles. Please log in as an Admin.
+                </div>
+
+                <!-- Search & Filter Bar -->
+                <div class="filter-bar">
+                    <input type="text" id="vehicle-search" class="form-control" placeholder="Search by number or type..." oninput="fetchVehicles()">
+                    <select id="vehicle-status-filter" class="form-control" onchange="fetchVehicles()">
+                        <option value="">All Statuses</option>
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="IDLE">IDLE</option>
+                        <option value="OFFLINE">OFFLINE</option>
+                        <option value="INACTIVE">INACTIVE</option>
+                    </select>
+                </div>
+
+                <!-- Add/Edit Vehicle Form -->
+                <div id="vehicle-form-container" style="display:none; background:#f9fafb; padding:15px; border-radius:8px; margin-bottom:20px; border:1px solid #e5e7eb;">
+                    <h3 id="vehicle-form-title">Add New Vehicle</h3>
+                    <input type="hidden" id="vehicle-edit-id">
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Vehicle Number *</label>
+                            <input type="text" id="v-number" class="form-control" placeholder="e.g. BUS-003">
+                        </div>
+                        <div class="form-group">
+                            <label>Vehicle Type *</label>
+                            <input type="text" id="v-type" class="form-control" placeholder="e.g. college_bus">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Assign Driver</label>
+                            <select id="v-driver" class="form-control">
+                                <option value="">-- No Driver Assigned --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Assigned Route</label>
+                            <select id="v-route" class="form-control">
+                                <option value="">-- Select Route --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Status</label>
+                            <select id="v-status" class="form-control">
+                                <option value="INACTIVE">INACTIVE</option>
+                                <option value="ACTIVE">ACTIVE</option>
+                                <option value="IDLE">IDLE</option>
+                                <option value="OFFLINE">OFFLINE</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <button class="btn" onclick="saveVehicle()">Save Vehicle</button>
+                        <button class="btn btn-secondary" onclick="hideVehicleForm()">Cancel</button>
+                    </div>
+                </div>
+
+                <!-- Vehicles Table -->
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Vehicle Number</th>
+                                <th>Type</th>
+                                <th>Driver</th>
+                                <th>Assigned Route</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vehicles-table-body">
+                            <tr><td colspan="7">Loading vehicles...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: ROUTE & BUS STOPS MANAGEMENT (Admin Restricted) -->
+        <div id="routes-mgmt" class="tab-content">
+            <div id="admin-required-r-banner" style="display:none; background:#fee2e2; color:#991b1b; padding:12px; border-radius:6px; margin-bottom:15px; font-weight:bold;">
+                🔒 Administrator privileges required to manage routes and bus stops. Please log in as an Admin.
+            </div>
+
+            <div class="grid-2col">
+
+                <!-- Left Column: Routes -->
+                <div class="mgmt-panel">
+                    <div class="panel-header">
+                        <h2>🗺️ Routes</h2>
+                        <button class="btn" id="btn-new-route" onclick="showRouteForm()">+ New Route</button>
+                    </div>
+
+                    <!-- Add/Edit Route Form -->
+                    <div id="route-form-container" style="display:none; background:#f9fafb; padding:15px; border-radius:8px; margin-bottom:20px; border:1px solid #e5e7eb;">
+                        <h3 id="route-form-title">Create Route</h3>
+                        <input type="hidden" id="route-edit-id">
+
+                        <div class="form-group" style="margin-bottom:12px;">
+                            <label>Route Name *</label>
+                            <input type="text" id="r-name" class="form-control" placeholder="e.g. Route 1 - Main City">
+                        </div>
+                        <div class="form-group" style="margin-bottom:12px;">
+                            <label>Description</label>
+                            <input type="text" id="r-desc" class="form-control" placeholder="e.g. Covers Station to Campus">
+                        </div>
+
+                        <div>
+                            <button class="btn btn-sm" onclick="saveRoute()">Save Route</button>
+                            <button class="btn btn-secondary btn-sm" onclick="hideRouteForm()">Cancel</button>
+                        </div>
+                    </div>
+
+                    <!-- Routes List Table -->
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Route Name</th>
+                                    <th>Stops</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="routes-table-body">
+                                <tr><td colspan="4">Loading routes...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Right Column: Bus Stops -->
+                <div class="mgmt-panel">
+                    <div class="panel-header">
+                        <h2 id="selected-route-title">🚏 Bus Stops</h2>
+                        <button id="add-stop-btn" class="btn" onclick="showStopForm()" style="display:none;">+ Add Stop</button>
+                    </div>
+
+                    <div id="no-route-selected">
+                        <p style="color:#6b7280;">Click a route from the left panel to manage its bus stops.</p>
+                    </div>
+
+                    <!-- Add/Edit Bus Stop Form -->
+                    <div id="stop-form-container" style="display:none; background:#f9fafb; padding:15px; border-radius:8px; margin-bottom:20px; border:1px solid #e5e7eb;">
+                        <h3 id="stop-form-title">Add Bus Stop</h3>
+                        <input type="hidden" id="stop-edit-id">
+
+                        <div class="form-group" style="margin-bottom:12px;">
+                            <label>Stop Name *</label>
+                            <input type="text" id="s-name" class="form-control" placeholder="e.g. Station Circle">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Latitude * (-90 to 90)</label>
+                                <input type="number" step="any" id="s-lat" class="form-control" placeholder="26.9124">
+                            </div>
+                            <div class="form-group">
+                                <label>Longitude * (-180 to 180)</label>
+                                <input type="number" step="any" id="s-lng" class="form-control" placeholder="75.7873">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Stop Order Sequence</label>
+                                <input type="number" id="s-order" class="form-control" placeholder="e.g. 1">
+                            </div>
+                            <div class="form-group">
+                                <label>Stop Category / Type</label>
+                                <select id="s-type" class="form-control">
+                                    <option value="pickup">🚏 Student Pickup Stop</option>
+                                    <option value="waypoint">🔶 Route Waypoint (Road Guide)</option>
+                                    <option value="destination">🏁 Final Destination</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <button class="btn btn-sm" onclick="saveStop()">Save Stop</button>
+                            <button class="btn btn-secondary btn-sm" onclick="hideStopForm()">Cancel</button>
+                        </div>
+                    </div>
+
+                    <!-- Stops List Table -->
+                    <div id="stops-table-container" style="display:none;" class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Seq</th>
+                                    <th>Stop Name</th>
+                                    <th>Coordinates</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stops-table-body">
+                                <tr><td colspan="4">Select a route to view stops</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- LOGIN MODAL -->
+    <div id="login-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h2>🔐 Login to SmartTrack</h2>
+            <div id="login-modal-error" style="display:none; color:#b91c1c; font-size:13px; margin-bottom:12px; font-weight:bold; background:#fee2e2; padding:10px 12px; border-radius:6px; border:1px solid #fca5a5;"></div>
+            
+            <form id="login-form" onsubmit="event.preventDefault(); submitLogin();">
+                <div class="form-group">
+                    <label for="login-email">Email Address</label>
+                    <input type="email" id="login-email" class="form-control" placeholder="you@smarttrack.com" autocomplete="email">
+                </div>
+
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <div class="password-input-wrapper">
+                        <input type="password" id="login-password" class="form-control" placeholder="••••••••" autocomplete="current-password">
+                        <button type="button" id="login-password-toggle" class="password-toggle-btn" onclick="toggleLoginPassword()" aria-label="Show password" title="Show password">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeLoginModal()">Cancel</button>
+                    <button type="submit" id="btn-submit-login" class="btn">Login</button>
+                </div>
+            </form>
+
+            <p style="margin-top:15px; font-size:13px; color:#6b7280; text-align:center;">
+                Don't have an account? <a href="javascript:void(0)" onclick="closeLoginModal(); openRegisterModal();" style="color:#2563eb; font-weight:bold;">Register here</a>
+            </p>
+        </div>
+    </div>
+
+    <!-- REGISTER MODAL -->
+    <div id="register-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h2>📝 Register New User</h2>
+            <div id="reg-modal-error" style="display:none; color:#dc2626; font-size:13px; margin-bottom:12px; font-weight:bold;"></div>
+            
+            <div class="form-group">
+                <label>Full Name *</label>
+                <input type="text" id="reg-name" class="form-control" placeholder="e.g. John Doe">
+            </div>
+
+            <div class="form-group">
+                <label>Email Address *</label>
+                <input type="email" id="reg-email" class="form-control" placeholder="name@smarttrack.com">
+            </div>
+
+            <div class="form-group">
+                <label>Password * (Minimum 6 characters)</label>
+                <input type="password" id="reg-password" class="form-control" placeholder="••••••••">
+            </div>
+
+            <div class="form-group">
+                <label>Role *</label>
+                <select id="reg-role" class="form-control">
+                    <option value="student">Student (Live Tracking & Routes)</option>
+                    <option value="driver">Driver (Vehicle Shift & Location Updates)</option>
+                    <option value="admin">Administrator (Full System Management)</option>
+                </select>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeRegisterModal()">Cancel</button>
+                <button class="btn" onclick="submitRegister()">Create Account</button>
+            </div>
+
+            <p style="margin-top:15px; font-size:13px; color:#6b7280; text-align:center;">
+                Already have an account? <a href="javascript:void(0)" onclick="closeRegisterModal(); openLoginModal();" style="color:#2563eb; font-weight:bold;">Log in</a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // AUTHENTICATION & SESSION STATE MANAGEMENT
+        // ============================================================================
+        let currentUser = null;
+        let authToken = localStorage.getItem("smarttrack_jwt_token");
+
+        function getAuthHeaders() {
+            const headers = { "Content-Type": "application/json" };
+            if (authToken) {
+                headers["Authorization"] = `Bearer ${authToken}`;
+            }
+            return headers;
+        }
+
+        async function initAuth() {
+            if (!authToken) {
+                renderAuthUI(null);
+                return;
+            }
+
+            try {
+                const res = await fetch("/api/users/me", { headers: getAuthHeaders() });
+                if (res.ok) {
+                    const data = await res.json();
+                    currentUser = data.user;
+                    currentUser.assignedVehicle = data.assignedVehicle;
+                    renderAuthUI(currentUser);
+                } else {
+                    // Token expired or invalid
+                    logoutUser(false);
+                }
+            } catch (err) {
+                console.error("Auth init error:", err);
+                renderAuthUI(null);
+            }
+        }
+
+        function renderAuthUI(user) {
+            const authBar = document.getElementById("auth-bar");
+            const roleNotice = document.getElementById("role-notice");
+            const driverConsole = document.getElementById("driver-console");
+            const tabBtnVehicles = document.getElementById("tab-btn-vehicles");
+            const tabBtnRoutes = document.getElementById("tab-btn-routes");
+            const adminVBarn = document.getElementById("admin-required-v-banner");
+            const adminRBarn = document.getElementById("admin-required-r-banner");
+            const btnAddVehicle = document.getElementById("btn-add-vehicle");
+            const btnNewRoute = document.getElementById("btn-new-route");
+
+            if (user) {
+                let badgeClass = "badge-student";
+                if (user.role === "admin") badgeClass = "badge-admin";
+                if (user.role === "driver") badgeClass = "badge-driver";
+
+                authBar.innerHTML = `
+                    <div class="user-pill">
+                        <span>👤 <strong>${user.name}</strong></span>
+                        <span class="badge-role ${badgeClass}">${user.role}</span>
+                    </div>
+                    <button class="btn btn-sm btn-danger" onclick="logoutUser()">🚪 Logout</button>
+                `;
+
+                roleNotice.innerHTML = `Signed in as: <strong>${user.name}</strong> (${user.role.toUpperCase()})`;
+
+                // Role-specific adaptations
+                if (user.role === "admin") {
+                    driverConsole.style.display = "none";
+                    tabBtnVehicles.style.display = "inline-block";
+                    tabBtnRoutes.style.display = "inline-block";
+                    adminVBarn.style.display = "none";
+                    adminRBarn.style.display = "none";
+                    if (btnAddVehicle) btnAddVehicle.style.display = "inline-block";
+                    if (btnNewRoute) btnNewRoute.style.display = "inline-block";
+                } else if (user.role === "driver") {
+                    driverConsole.style.display = "block";
+                    renderDriverConsole(user.assignedVehicle);
+                    // Hide admin management tabs from driver
+                    tabBtnVehicles.style.display = "none";
+                    tabBtnRoutes.style.display = "none";
+                } else {
+                    // Student
+                    driverConsole.style.display = "none";
+                    tabBtnVehicles.style.display = "none";
+                    tabBtnRoutes.style.display = "none";
+                }
+            } else {
+                authBar.innerHTML = `
+                    <button class="btn btn-sm" onclick="openLoginModal()">🔐 Login</button>
+                    <button class="btn btn-sm btn-secondary" onclick="openRegisterModal()">📝 Register</button>
+                `;
+                roleNotice.innerHTML = `Viewing as: <strong>Guest</strong> (Read-only)`;
+                driverConsole.style.display = "none";
+                tabBtnVehicles.style.display = "none";
+                tabBtnRoutes.style.display = "none";
+            }
+        }
+
+        function renderDriverConsole(assignedVehicle) {
+            const infoEl = document.getElementById("driver-bus-info");
+            const btnStart = document.getElementById("btn-start-shift");
+            const btnIdle = document.getElementById("btn-idle-shift");
+
+            if (assignedVehicle) {
+                infoEl.innerHTML = `
+                    Assigned to: <strong>🚌 ${assignedVehicle.vehicle_number}</strong> (${assignedVehicle.vehicle_type}) 
+                    | Route: <strong>${assignedVehicle.route_name || "Unassigned"}</strong> 
+                    | Current Status: <strong>${assignedVehicle.status}</strong>
+                `;
+                btnStart.disabled = false;
+                btnIdle.disabled = false;
+            } else {
+                infoEl.innerHTML = `<em style="color:#b45309;">⚠️ No vehicle currently assigned to your driver account. Contact administrator.</em>`;
+                btnStart.disabled = true;
+                btnIdle.disabled = true;
+            }
+        }
+
+        async function setDriverStatus(newStatus) {
+            if (!currentUser || !currentUser.assignedVehicle) {
+                showAlert("No vehicle assigned to your account.", true);
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/vehicles/${currentUser.assignedVehicle.id}/status`, {
+                    method: "PUT",
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ status: newStatus })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    currentUser.assignedVehicle.status = newStatus;
+                    renderDriverConsole(currentUser.assignedVehicle);
+                    showAlert(`Vehicle status updated to ${newStatus}!`);
+                    loadInitialVehicles();
+                } else {
+                    showAlert(data.message || "Failed to update status", true);
+                }
+            } catch (err) {
+                showAlert("Network error updating vehicle status", true);
+            }
+        }
+
+        let driverSimStep = 0;
+        let driverSimDirection = 1;
+        // Campus road corridor coordinates between Stop 7 (Main Gate) and Stop 8 (Student Union)
+        const driverCampusCorridor = [
+            [26.912383, 75.787311],
+            [26.912562, 75.787658],
+            [26.912813, 75.788245],
+            [26.913006, 75.788789],
+            [26.913099, 75.789105],
+            [26.913341, 75.789913],
+            [26.914559, 75.790821],
+            [26.915000, 75.790821]
+        ];
+
+        async function sendDriverLocationUpdate() {
+            if (!currentUser || !currentUser.assignedVehicle) {
+                showAlert("No vehicle assigned to update location.", true);
+                return;
+            }
+
+            const vehicleId = currentUser.assignedVehicle.id;
+
+            // Advance sequentially along the road corridor with smooth reversal and realistic +-5m GPS noise
+            const pt = driverCampusCorridor[driverSimStep];
+            driverSimStep += driverSimDirection;
+            if (driverSimStep >= driverCampusCorridor.length - 1) {
+                driverSimDirection = -1;
+            } else if (driverSimStep <= 0) {
+                driverSimDirection = 1;
+            }
+
+            const gpsNoiseLat = (Math.random() - 0.5) * 0.00006;
+            const gpsNoiseLng = (Math.random() - 0.5) * 0.00006;
+            const baseLat = pt[0] + gpsNoiseLat;
+            const baseLng = pt[1] + gpsNoiseLng;
+            const speed = Math.floor(25 + Math.random() * 15);
+            const heading = driverSimDirection > 0 ? 55 : 235;
+
+            try {
+                const res = await fetch("/api/locations", {
+                    method: "POST",
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({
+                        vehicle_id: vehicleId,
+                        latitude: Number(baseLat.toFixed(6)),
+                        longitude: Number(baseLng.toFixed(6)),
+                        speed: speed,
+                        heading: heading
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    showAlert(`📍 Live GPS update transmitted for ${currentUser.assignedVehicle.vehicle_number}!`);
+                } else {
+                    showAlert(data.message || "Failed to transmit location", true);
+                }
+            } catch (err) {
+                showAlert("Error transmitting location", true);
+            }
+        }
+
+        // ============================================================================
+        // LIVE GPS SIMULATOR ENGINE (Complete Road-Following Geometry & Pickup Pauses)
+        // ============================================================================
+        let simIsRunning = false;
+        let simIntervalId = null;
+        let simDwellTimeoutId = null;
+        let simCurrentIndex = 0;
+        let simRouteGeometry = [];        // Full array of [lat, lon] points from OSRM
+        let simPausingStops = [];          // Array of { name, vertexIndex, lat, lng } for 8 pickup stops
+        let simVisitedStopIndices = new Set();
+        let simActiveVehicleId = null;
+
+        // Route waypoints/segments where the bus must NOT pause (Requirement 8)
+        const NON_PAUSING_WAYPOINTS = ["jln road", "hare krishna marg", "mahal road"];
+
+        function isNonPausingWaypoint(name) {
+            if (!name) return false;
+            const lower = name.toLowerCase();
+            for (const w of NON_PAUSING_WAYPOINTS) {
+                if (lower.includes(w)) return true;
+            }
+            return false;
+        }
+
+        function simHaversineMeters(lat1, lon1, lat2, lon2) {
+            const R = 6371e3;
+            const φ1 = (lat1 * Math.PI) / 180;
+            const φ2 = (lat2 * Math.PI) / 180;
+            const Δφ = ((lat2 - lat1) * Math.PI) / 180;
+            const Δλ = ((lon2 - lon1) * Math.PI) / 180;
+            const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function calculateBearing(lat1, lon1, lat2, lon2) {
+            const y = Math.sin((lon2 - lon1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
+            const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+                      Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lon2 - lon1) * Math.PI / 180);
+            const brng = Math.atan2(y, x) * 180 / Math.PI;
+            return Math.round((brng + 360) % 360);
+        }
+
+        function populateSimVehicleSelector(vehicles) {
+            const sel = document.getElementById("sim-vehicle-select");
+            if (!sel || !vehicles || vehicles.length === 0) return;
+
+            const currentVal = sel.value;
+            sel.innerHTML = "";
+
+            vehicles.forEach((v) => {
+                const opt = document.createElement("option");
+                opt.value = v.id;
+                const vNum = v.vehicle_number || `BUS-${v.id}`;
+                opt.textContent = `${vNum}${v.route_name ? ' (' + v.route_name + ')' : ''}`;
+                sel.appendChild(opt);
+            });
+
+            // Default selection to BUS-001 (or ID 1)
+            const defaultBus = vehicles.find((v) => (v.vehicle_number && v.vehicle_number.toUpperCase() === "BUS-001") || v.id === 1);
+            if (defaultBus) {
+                sel.value = defaultBus.id;
+            } else if (currentVal && vehicles.some((v) => String(v.id) === String(currentVal))) {
+                sel.value = currentVal;
+            }
+        }
+
+        function onSimVehicleChanged() {
+            if (simIsRunning) {
+                stopGpsSimulation(false);
+                showAlert("Vehicle changed. Simulation stopped. Click Start Simulation to simulate the newly selected vehicle.");
+            }
+        }
+
+        async function startGpsSimulation() {
+            if (simIsRunning) return; // Prevent duplicate timers (Requirement 11)
+
+            // Stop any dangling timers
+            stopGpsSimulation(false);
+
+            const sel = document.getElementById("sim-vehicle-select");
+            const vehicleId = sel ? Number(sel.value) : 1;
+            if (!vehicleId) {
+                showAlert("Please select a valid vehicle to simulate.", true);
+                return;
+            }
+
+            const btnStart = document.getElementById("btn-start-sim");
+            const btnStop = document.getElementById("btn-stop-sim");
+            const badge = document.getElementById("sim-status-badge");
+            const info = document.getElementById("sim-info-text");
+
+            if (info) info.textContent = "Loading route geometry from OSRM...";
+            if (badge) {
+                badge.innerHTML = "⏳ Loading...";
+                badge.style.background = "#fef3c7";
+                badge.style.color = "#92400e";
+                badge.style.borderColor = "#fde68a";
+            }
+
+            // 1. Fetch vehicle data to resolve assigned route (Requirement 12)
+            let vData = vehicleDataCache[vehicleId];
+            if (!vData || !vData.route_id) {
+                try {
+                    const vRes = await fetch(`/api/vehicles/${vehicleId}`);
+                    if (vRes.ok) {
+                        vData = await vRes.json();
+                        vehicleDataCache[vehicleId] = vData;
+                    }
+                } catch (e) {}
+            }
+
+            if (!vData || !vData.route_id) {
+                showAlert(`Vehicle ${vData ? vData.vehicle_number : 'BUS-' + vehicleId} has no assigned route! Please assign a route in Vehicle Management.`, true);
+                if (info) info.textContent = "Cannot simulate: vehicle has no assigned route.";
+                if (badge) {
+                    badge.innerHTML = "⚪ Idle";
+                    badge.style.background = "#f1f5f9";
+                    badge.style.color = "#64748b";
+                    badge.style.borderColor = "#e2e8f0";
+                }
+                return;
+            }
+
+            const routeId = vData.route_id;
+
+            // 2. Fetch route stops from API
+            let routeDetails;
+            try {
+                const rRes = await fetch(`/api/routes/${routeId}`);
+                if (!rRes.ok) throw new Error("Route not found");
+                routeDetails = await rRes.json();
+            } catch (err) {
+                showAlert("Failed to load route details from server.", true);
+                if (info) info.textContent = "Error loading route details.";
+                if (badge) {
+                    badge.innerHTML = "⚪ Idle";
+                    badge.style.background = "#f1f5f9";
+                    badge.style.color = "#64748b";
+                }
+                return;
+            }
+
+            const stops = routeDetails.stops;
+            if (!stops || stops.length === 0) {
+                showAlert("No stops defined for this route. Cannot simulate.", true);
+                if (info) info.textContent = "Route has no stops defined.";
+                if (badge) {
+                    badge.innerHTML = "⚪ Idle";
+                    badge.style.background = "#f1f5f9";
+                    badge.style.color = "#64748b";
+                }
+                return;
+            }
+
+            const sortedStops = [...stops].sort((a, b) => Number(a.stop_order) - Number(b.stop_order));
+
+            // 3. Query OSRM for complete road-following geometry (Requirement 1, 14, 15)
+            const coordString = sortedStops.map(s => `${Number(s.longitude)},${Number(s.latitude)}`).join(';');
+            const osrmUrl = `${OSRM_ROUTER_BASE_URL}/${coordString}?overview=full&geometries=geojson`;
+
+            let geometry = [];
+            try {
+                const osrmRes = await fetch(osrmUrl);
+                if (!osrmRes.ok) throw new Error("OSRM routing service responded with HTTP " + osrmRes.status);
+                const osrmData = await osrmRes.json();
+                if (osrmData.code !== 'Ok' || !osrmData.routes || osrmData.routes.length === 0) {
+                    throw new Error(osrmData.message || "OSRM did not return valid route geometry");
+                }
+                geometry = osrmData.routes[0].geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+            } catch (osrmErr) {
+                console.error("Simulation road geometry failed:", osrmErr);
+                showAlert(`⚠️ Route geometry unavailable from routing service: ${osrmErr.message}`, true);
+                if (info) info.textContent = "Route geometry unavailable from routing service.";
+                if (badge) {
+                    badge.innerHTML = "⚠️ Route Unavailable";
+                    badge.style.background = "#fee2e2";
+                    badge.style.color = "#b91c1c";
+                    badge.style.borderColor = "#fca5a5";
+                }
+                return;
+            }
+
+            if (geometry.length === 0) {
+                showAlert("No road geometry returned for this route.", true);
+                return;
+            }
+
+            // 4. Map the 8 designated pickup stops to their closest vertex along geometry (Requirement 7 & 8)
+            simPausingStops = [];
+            sortedStops.forEach(s => {
+                if (isNonPausingWaypoint(s.stop_name)) return; // Do not pause at JLN Road, Hare Krishna Marg, Mahal Road
+                // Do not pause at destination as an intermediate pickup stop (handled at journey completion)
+                const lower = (s.stop_name || '').toLowerCase();
+                if (lower.includes("jecrc university") || (s.stop_type === 'destination' && sortedStops.length > 2)) return;
+
+                const sLat = Number(s.latitude);
+                const sLng = Number(s.longitude);
+                let closestIdx = 0;
+                let minDist = Infinity;
+                for (let i = 0; i < geometry.length; i++) {
+                    const d = simHaversineMeters(sLat, sLng, geometry[i][0], geometry[i][1]);
+                    if (d < minDist) {
+                        minDist = d;
+                        closestIdx = i;
+                    }
+                }
+
+                simPausingStops.push({
+                    name: s.stop_name,
+                    vertexIndex: closestIdx,
+                    lat: sLat,
+                    lng: sLng
+                });
+            });
+
+            // Sort pausing stops by vertexIndex ascending
+            simPausingStops.sort((a, b) => a.vertexIndex - b.vertexIndex);
+
+            // Save active simulation state
+            simRouteGeometry = geometry;
+            simCurrentIndex = 0;
+            simVisitedStopIndices = new Set();
+            simActiveVehicleId = vehicleId;
+            simIsRunning = true;
+
+            // UI state updates
+            if (btnStart) {
+                btnStart.disabled = true;
+                btnStart.style.opacity = "0.5";
+                btnStart.style.cursor = "not-allowed";
+            }
+            if (btnStop) {
+                btnStop.disabled = false;
+                btnStop.style.opacity = "1";
+                btnStop.style.cursor = "pointer";
+                btnStop.style.background = "#dc2626";
+                btnStop.style.borderColor = "#dc2626";
+            }
+            if (badge) {
+                badge.innerHTML = "🟢 Running";
+                badge.style.background = "#dcfce7";
+                badge.style.color = "#16a34a";
+                badge.style.borderColor = "#86efac";
+            }
+
+            const vLabel = vData.vehicle_number || `BUS-${vehicleId}`;
+            if (info) {
+                info.textContent = `Broadcasting complete road geometry for ${vLabel} (0 / ${geometry.length} pts)...`;
+            }
+
+            // Automatically switch Route on the Leaflet map to show road polyline & stops
+            const routeSel = document.getElementById("route-map-selector");
+            if (routeSel && routeSel.value !== String(routeId)) {
+                routeSel.value = String(routeId);
+                onRouteMapSelected();
+            }
+
+            showAlert(`🚀 Simulation started for ${vLabel}: Following complete road geometry from ${sortedStops[0].stop_name} to ${sortedStops[sortedStops.length - 1].stop_name}!`);
+
+            // Start simulation ticks
+            scheduleNextSimTick();
+        }
+
+        function scheduleNextSimTick() {
+            if (!simIsRunning) return;
+
+            const speedSelect = document.getElementById("sim-speed-select");
+            const speedMultiplier = speedSelect ? Number(speedSelect.value) || 5 : 5;
+
+            let tickIntervalMs = 1000;
+            if (speedMultiplier >= 25) tickIntervalMs = 600;
+            else if (speedMultiplier >= 10) tickIntervalMs = 800;
+            else if (speedMultiplier >= 5) tickIntervalMs = 1000;
+            else if (speedMultiplier >= 2) tickIntervalMs = 1200;
+            else tickIntervalMs = 1600;
+
+            simIntervalId = setTimeout(() => {
+                executeSimTick();
+            }, tickIntervalMs);
+        }
+
+        async function executeSimTick() {
+            if (!simIsRunning) return;
+
+            const geometry = simRouteGeometry;
+            if (!geometry || geometry.length === 0) return;
+
+            const speedSelect = document.getElementById("sim-speed-select");
+            const speedMultiplier = speedSelect ? Number(speedSelect.value) || 5 : 5;
+            let stepIncrement = 1;
+            if (speedMultiplier >= 25) stepIncrement = 16;
+            else if (speedMultiplier >= 10) stepIncrement = 8;
+            else if (speedMultiplier >= 5) stepIncrement = 4;
+            else if (speedMultiplier >= 2) stepIncrement = 2;
+            else stepIncrement = 1;
+
+            const dwellSelect = document.getElementById("sim-dwell-select");
+            const dwellSeconds = dwellSelect ? Number(dwellSelect.value) : 5;
+
+            // Check if approaching or landing on one of the 8 designated pickup stops (Requirement 7)
+            let matchedStop = null;
+            for (const stop of simPausingStops) {
+                if (!simVisitedStopIndices.has(stop.vertexIndex)) {
+                    if (simCurrentIndex <= stop.vertexIndex && (simCurrentIndex + stepIncrement >= stop.vertexIndex || simCurrentIndex === stop.vertexIndex)) {
+                        matchedStop = stop;
+                        break;
+                    }
+                }
+            }
+
+            if (matchedStop && dwellSeconds > 0) {
+                // Snap directly to the stop's exact road vertex
+                simCurrentIndex = matchedStop.vertexIndex;
+                simVisitedStopIndices.add(matchedStop.vertexIndex);
+
+                const pt = geometry[simCurrentIndex];
+                const nextPt = simCurrentIndex < geometry.length - 1 ? geometry[simCurrentIndex + 1] : pt;
+                const heading = calculateBearing(pt[0], pt[1], nextPt[0], nextPt[1]);
+
+                // Transmit location with speed = 0 while boarding students
+                await sendSimLocationPayload(simActiveVehicleId, pt[0], pt[1], 0, heading);
+
+                const badge = document.getElementById("sim-status-badge");
+                const info = document.getElementById("sim-info-text");
+
+                let remainingDwell = dwellSeconds;
+                const updateDwellDisplay = () => {
+                    if (!simIsRunning) return;
+                    if (badge) {
+                        badge.innerHTML = `🟡 Boarding: ${matchedStop.name} (${remainingDwell}s)`;
+                        badge.style.background = "#fef3c7";
+                        badge.style.color = "#92400e";
+                        badge.style.borderColor = "#fde68a";
+                    }
+                    if (info) {
+                        info.textContent = `🚏 Paused at ${matchedStop.name} — Boarding students (${remainingDwell}s remaining)...`;
+                    }
+                };
+
+                updateDwellDisplay();
+
+                const dwellInterval = setInterval(() => {
+                    if (!simIsRunning) {
+                        clearInterval(dwellInterval);
+                        return;
+                    }
+                    remainingDwell--;
+                    if (remainingDwell > 0) {
+                        updateDwellDisplay();
+                    } else {
+                        clearInterval(dwellInterval);
+                        if (badge) {
+                            badge.innerHTML = "🟢 Running";
+                            badge.style.background = "#dcfce7";
+                            badge.style.color = "#16a34a";
+                            badge.style.borderColor = "#86efac";
+                        }
+                        if (info) {
+                            info.textContent = `Departed ${matchedStop.name}. Travelling towards next stop...`;
+                        }
+                        simCurrentIndex += stepIncrement;
+                        scheduleNextSimTick();
+                    }
+                }, 1000);
+
+                simDwellTimeoutId = dwellInterval;
+                return; // Pausing handled; exit tick
+            }
+
+            // Check if final destination reached (JECRC University) (Requirement 3)
+            if (simCurrentIndex >= geometry.length - 1) {
+                const finalPt = geometry[geometry.length - 1];
+                await sendSimLocationPayload(simActiveVehicleId, finalPt[0], finalPt[1], 0, 180);
+
+                const badge = document.getElementById("sim-status-badge");
+                const info = document.getElementById("sim-info-text");
+                const btnStart = document.getElementById("btn-start-sim");
+                const btnStop = document.getElementById("btn-stop-sim");
+
+                simIsRunning = false;
+                if (btnStart) {
+                    btnStart.disabled = false;
+                    btnStart.style.opacity = "1";
+                    btnStart.style.cursor = "pointer";
+                }
+                if (btnStop) {
+                    btnStop.disabled = true;
+                    btnStop.style.opacity = "0.6";
+                    btnStop.style.cursor = "not-allowed";
+                    btnStop.style.background = "#94a3b8";
+                    btnStop.style.borderColor = "#94a3b8";
+                }
+                if (badge) {
+                    badge.innerHTML = "🏁 Arrived at JECRC University";
+                    badge.style.background = "#dcfce7";
+                    badge.style.color = "#15803d";
+                    badge.style.borderColor = "#86efac";
+                }
+                if (info) {
+                    info.textContent = `🎉 Route completed! Bus has arrived at final destination: JECRC University.`;
+                }
+
+                showAlert("🎉 Route completed! Vehicle arrived at JECRC University.");
+                return;
+            }
+
+            // Normal driving tick along road geometry
+            const currentPt = geometry[simCurrentIndex];
+            const nextIdx = Math.min(geometry.length - 1, simCurrentIndex + stepIncrement);
+            const targetPt = geometry[nextIdx];
+
+            const heading = calculateBearing(currentPt[0], currentPt[1], targetPt[0], targetPt[1]);
+            const realisticSpeed = Math.floor(32 + Math.random() * 10); // 32 - 42 km/h transit driving speed
+
+            await sendSimLocationPayload(simActiveVehicleId, currentPt[0], currentPt[1], realisticSpeed, heading);
+
+            const info = document.getElementById("sim-info-text");
+            if (info) {
+                const pct = Math.round((simCurrentIndex / geometry.length) * 100);
+                info.textContent = `En route along road geometry (${simCurrentIndex} / ${geometry.length} pts • ${pct}%)...`;
+            }
+
+            simCurrentIndex = nextIdx;
+            scheduleNextSimTick();
+        }
+
+        async function sendSimLocationPayload(vehicleId, lat, lon, speed, heading) {
+            const headers = { "Content-Type": "application/json" };
+            if (authToken && currentUser && (currentUser.role === "admin" || currentUser.role === "driver")) {
+                headers["Authorization"] = `Bearer ${authToken}`;
+            }
+
+            try {
+                const res = await fetch("/api/locations", {
+                    method: "POST",
+                    headers: headers,
+                    body: JSON.stringify({
+                        vehicle_id: vehicleId,
+                        latitude: Number(lat.toFixed(6)),
+                        longitude: Number(lon.toFixed(6)),
+                        speed: speed,
+                        heading: heading
+                    })
+                });
+
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    console.warn("[Simulator] Location API warning:", errData.message);
+                }
+            } catch (err) {
+                console.error("[Simulator] Location API network error:", err);
+            }
+        }
+
+        function stopGpsSimulation(showAlertMessage = true) {
+            simIsRunning = false;
+
+            if (simIntervalId) {
+                clearTimeout(simIntervalId);
+                clearInterval(simIntervalId);
+                simIntervalId = null;
+            }
+            if (simDwellTimeoutId) {
+                clearTimeout(simDwellTimeoutId);
+                clearInterval(simDwellTimeoutId);
+                simDwellTimeoutId = null;
+            }
+
+            const btnStart = document.getElementById("btn-start-sim");
+            const btnStop = document.getElementById("btn-stop-sim");
+            const badge = document.getElementById("sim-status-badge");
+            const info = document.getElementById("sim-info-text");
+
+            if (btnStart) {
+                btnStart.disabled = false;
+                btnStart.style.opacity = "1";
+                btnStart.style.cursor = "pointer";
+            }
+            if (btnStop) {
+                btnStop.disabled = true;
+                btnStop.style.opacity = "0.6";
+                btnStop.style.cursor = "not-allowed";
+                btnStop.style.background = "#94a3b8";
+                btnStop.style.borderColor = "#94a3b8";
+            }
+            if (badge) {
+                badge.innerHTML = "⚪ Idle";
+                badge.style.background = "#f1f5f9";
+                badge.style.color = "#64748b";
+                badge.style.borderColor = "#e2e8f0";
+            }
+            if (info) {
+                info.textContent = "Simulation stopped. Ready to resume.";
+            }
+
+            if (showAlertMessage) {
+                showAlert("⏹️ GPS simulation stopped.");
+            }
+        }
+
+        function logoutUser(showMessage = true) {
+            authToken = null;
+            currentUser = null;
+            localStorage.removeItem("smarttrack_jwt_token");
+            renderAuthUI(null);
+            switchTab("live-tracking");
+            if (showMessage) showAlert("Logged out successfully.");
+        }
+
+        // Password Toggle Icons (SVG)
+        const EYE_OPEN_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+        const EYE_OFF_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+
+        function toggleLoginPassword() {
+            const passInput = document.getElementById("login-password");
+            const toggleBtn = document.getElementById("login-password-toggle");
+            if (!passInput || !toggleBtn) return;
+
+            if (passInput.type === "password") {
+                passInput.type = "text";
+                toggleBtn.innerHTML = EYE_OFF_SVG;
+                toggleBtn.setAttribute("title", "Hide password");
+                toggleBtn.setAttribute("aria-label", "Hide password");
+            } else {
+                passInput.type = "password";
+                toggleBtn.innerHTML = EYE_OPEN_SVG;
+                toggleBtn.setAttribute("title", "Show password");
+                toggleBtn.setAttribute("aria-label", "Show password");
+            }
+        }
+
+        // Modal Functions
+        function openLoginModal() {
+            const errEl = document.getElementById("login-modal-error");
+            if (errEl) {
+                errEl.textContent = "";
+                errEl.style.display = "none";
+            }
+            const emailInput = document.getElementById("login-email");
+            const passInput = document.getElementById("login-password");
+            const toggleBtn = document.getElementById("login-password-toggle");
+
+            if (emailInput) emailInput.value = "";
+            if (passInput) {
+                passInput.value = "";
+                passInput.type = "password"; // Hidden by default
+            }
+            if (toggleBtn) {
+                toggleBtn.innerHTML = EYE_OPEN_SVG;
+                toggleBtn.setAttribute("title", "Show password");
+                toggleBtn.setAttribute("aria-label", "Show password");
+            }
+
+            document.getElementById("login-modal").style.display = "flex";
+            if (emailInput) setTimeout(() => emailInput.focus(), 60);
+        }
+
+        function closeLoginModal() {
+            const passInput = document.getElementById("login-password");
+            if (passInput) passInput.type = "password"; // Ensure reset to hidden
+            document.getElementById("login-modal").style.display = "none";
+        }
+
+        function openRegisterModal() {
+            document.getElementById("reg-modal-error").style.display = "none";
+            document.getElementById("reg-name").value = "";
+            document.getElementById("reg-email").value = "";
+            document.getElementById("reg-password").value = "";
+            document.getElementById("reg-role").value = "student";
+            document.getElementById("register-modal").style.display = "flex";
+        }
+
+        function closeRegisterModal() {
+            document.getElementById("register-modal").style.display = "none";
+        }
+
+        async function submitLogin() {
+            const emailInput = document.getElementById("login-email");
+            const passInput = document.getElementById("login-password");
+            const email = emailInput ? emailInput.value.trim() : "";
+            const password = passInput ? passInput.value : "";
+            const errEl = document.getElementById("login-modal-error");
+            const submitBtn = document.getElementById("btn-submit-login");
+
+            const showLoginError = (msg) => {
+                if (errEl) {
+                    errEl.textContent = msg;
+                    errEl.style.display = "block";
+                }
+            };
+
+            if (errEl) {
+                errEl.textContent = "";
+                errEl.style.display = "none";
+            }
+
+            // Specific validation messages for empty fields
+            if (!email && !password) {
+                showLoginError("Please enter your email and password.");
+                if (emailInput) emailInput.focus();
+                return;
+            }
+            if (!email) {
+                showLoginError("Please enter your email address.");
+                if (emailInput) emailInput.focus();
+                return;
+            }
+            if (!password) {
+                showLoginError("Please enter your password.");
+                if (passInput) passInput.focus();
+                return;
+            }
+
+            // Loading indicator & disable button to prevent double-submit
+            let originalBtnContent = "Login";
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                originalBtnContent = submitBtn.innerHTML;
+                submitBtn.innerHTML = `<span class="login-spinner" style="display:inline-block; width:12px; height:12px; border:2px solid #ffffff; border-top-color:transparent; border-radius:50%; animation:spin 0.6s linear infinite; margin-right:6px; vertical-align:middle;"></span> Logging in...`;
+            }
+
+            try {
+                const res = await fetch("/api/users/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await res.json();
+                if (res.ok && data.token) {
+                    authToken = data.token;
+                    currentUser = data.user;
+                    currentUser.assignedVehicle = data.assignedVehicle;
+                    localStorage.setItem("smarttrack_jwt_token", authToken);
+                    closeLoginModal();
+                    renderAuthUI(currentUser);
+                    showAlert(`Welcome back, ${currentUser.name}! Logged in as ${currentUser.role.toUpperCase()}`);
+                } else {
+                    // Explicit requirement: "Invalid email or password. Please try again."
+                    showLoginError("Invalid email or password. Please try again.");
+                }
+            } catch (err) {
+                showLoginError("Unable to connect to the server. Please check your connection and try again.");
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalBtnContent;
+                }
+            }
+        }
+
+        async function submitRegister() {
+            const name = document.getElementById("reg-name").value.trim();
+            const email = document.getElementById("reg-email").value.trim();
+            const password = document.getElementById("reg-password").value;
+            const role = document.getElementById("reg-role").value;
+            const errEl = document.getElementById("reg-modal-error");
+
+            if (!name || !email || !password || !role) {
+                errEl.textContent = "All fields are required.";
+                errEl.style.display = "block";
+                return;
+            }
+
+            if (password.length < 6) {
+                errEl.textContent = "Password must be at least 6 characters long.";
+                errEl.style.display = "block";
+                return;
+            }
+
+            try {
+                const res = await fetch("/api/users/register", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name, email, password, role })
+                });
+
+                const data = await res.json();
+                if (res.ok && data.token) {
+                    authToken = data.token;
+                    currentUser = data.user;
+                    localStorage.setItem("smarttrack_jwt_token", authToken);
+                    closeRegisterModal();
+                    renderAuthUI(currentUser);
+                    showAlert(`Account created successfully! Logged in as ${currentUser.role.toUpperCase()}`);
+                } else {
+                    errEl.textContent = data.message || "Registration failed.";
+                    errEl.style.display = "block";
+                }
+            } catch (err) {
+                errEl.textContent = "Server connection error.";
+                errEl.style.display = "block";
+            }
+        }
+
+        // ============================================================================
+        // TAB SWITCHING & NOTIFICATIONS
+        // ============================================================================
+        function switchTab(tabId) {
+            // Check authorization before switching to admin tabs
+            if ((tabId === "vehicles-mgmt" || tabId === "routes-mgmt") && (!currentUser || currentUser.role !== "admin")) {
+                showAlert("Access restricted to Administrators. Please login with an admin account.", true);
+                openLoginModal();
+                return;
+            }
+
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            const targetBtn = document.getElementById(`tab-btn-${tabId.split('-')[0]}`);
+            if (targetBtn) targetBtn.classList.add('active');
+
+            const targetContent = document.getElementById(tabId);
+            if (targetContent) targetContent.classList.add('active');
+
+            if (tabId === 'live-tracking' && map) {
+                setTimeout(() => map.invalidateSize(), 300);
+                loadRoutesIntoSelector();
+            } else if (tabId === 'vehicles-mgmt') {
+                fetchVehicles();
+                populateRouteDropdown();
+                populateDriverDropdown();
+            } else if (tabId === 'routes-mgmt') {
+                fetchRoutes();
+            }
+        }
+
+        function showAlert(msg, isError = false) {
+            const el = document.getElementById(isError ? 'alert-error' : 'alert-success');
+            const other = document.getElementById(isError ? 'alert-success' : 'alert-error');
+            other.style.display = 'none';
+            el.textContent = msg;
+            el.style.display = 'block';
+            setTimeout(() => { el.style.display = 'none'; }, 4000);
+        }
+
+        // ============================================================================
+        // LEAFLET MAP & SOCKET.IO LIVE TRACKING
+        // ============================================================================
+        const map = L.map("map").setView([26.9124, 75.7873], 13);
+
+        const streetTiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 20,
+            maxNativeZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        streetTiles.on("tileerror", function(err) {
+            console.warn("Map tile failed to load:", err);
+        });
+
+        setTimeout(() => map.invalidateSize(), 300);
+
+        const busMarkers = {};
+        let selectedVehicleId = null;
+        let hasInitialMapPosition = false;
+        let routeLayer = L.layerGroup().addTo(map); // Isolated layer: route polyline + stop markers
+        const vehicleDataCache = {};                 // Caches vehicle data for rich map popups
+
+        const socket = io();
+
+        socket.on("connect", () => {
+            document.getElementById("status").textContent = "🟢 Connected to SmartTrack server";
+            loadInitialVehicles();
+            loadRoutesIntoSelector();
+        });
+
+        socket.on("connect_error", (error) => {
+            document.getElementById("status").textContent = "🔴 Connection error";
+        });
+
+        // Live location update from Socket.IO (Instant Postman / Telemetry synchronization)
+        socket.on("locationUpdate", (location) => {
+            const latitude = Number(location.latitude);
+            const longitude = Number(location.longitude);
+            const vehicleId = Number(location.vehicle_id);
+
+            // Update Metrics Cards immediately
+            document.getElementById("vehicle").textContent = `BUS-${vehicleId}`;
+            document.getElementById("latitude").textContent = latitude.toFixed(6);
+            document.getElementById("longitude").textContent = longitude.toFixed(6);
+            document.getElementById("speed").textContent = `${location.speed || 0} km/h`;
+            document.getElementById("heading").textContent = `${location.heading || 0}°`;
+            document.getElementById("updated").textContent = new Date().toLocaleTimeString();
+
+            // Next Stop ETA Card (Phase 5)
+            const nextStopEl = document.getElementById("next-stop-eta");
+            if (nextStopEl) {
+                if (location.next_stop && location.eta && location.eta.length > 0) {
+                    if (location.eta_status === 'PAUSED') {
+                        nextStopEl.innerHTML = `<span style="color:#d97706; font-size:14px;">🚏 ${location.next_stop.stop_name}</span><br><small style="color:#d97706; font-size:12px; font-weight:normal;">Paused (Idle)</small>`;
+                    } else {
+                        nextStopEl.innerHTML = `<span style="color:#2563eb; font-size:14px;">🚏 ${location.next_stop.stop_name}</span><br><small style="color:#16a34a; font-size:12px; font-weight:bold;">${location.eta[0].formatted}</small>`;
+                    }
+                } else if (location.status === "OFFLINE") {
+                    nextStopEl.innerHTML = `<span style="color:#dc2626; font-size:13px;">Offline</span>`;
+                } else {
+                    nextStopEl.textContent = "--";
+                }
+            }
+
+            // Ensure vehicle cache has data
+            if (!vehicleDataCache[vehicleId]) {
+                fetch(`/api/vehicles/${vehicleId}`).then(r => r.ok ? r.json() : null).then(vData => {
+                    if (vData) vehicleDataCache[vehicleId] = vData;
+                }).catch(() => {});
+            }
+
+            const fleetList = document.getElementById("fleet-list");
+            let vehicleRow = document.getElementById(`vehicle-${vehicleId}`);
+
+            if (!vehicleRow) {
+                vehicleRow = document.createElement("div");
+                vehicleRow.id = `vehicle-${vehicleId}`;
+                vehicleRow.className = "vehicle-row";
+                fleetList.appendChild(vehicleRow);
+
+                vehicleRow.addEventListener("click", () => {
+                    const marker = busMarkers[vehicleId];
+                    if (!marker) return;
+                    if (selectedVehicleId !== null) {
+                        const prev = document.getElementById(`vehicle-${selectedVehicleId}`);
+                        if (prev) prev.classList.remove("selected");
+                    }
+                    selectedVehicleId = vehicleId;
+                    vehicleRow.classList.add("selected");
+                    map.panTo(marker.getLatLng(), { animate: true, duration: 0.6 });
+                    marker.openPopup();
+                    refreshEtaBoard(null, vehicleId);
+                });
+            }
+
+            // Determine if a reliable road match is present (Requirement 5)
+            const isMatched = location.matched &&
+                typeof location.matched.latitude === "number" &&
+                typeof location.matched.longitude === "number";
+
+            // Marker position: snapped to road if matched, fallback to raw GPS otherwise
+            const markerLat = isMatched ? location.matched.latitude : latitude;
+            const markerLng = isMatched ? location.matched.longitude : longitude;
+
+            // Vehicle labels and status badges
+            const _vc = vehicleDataCache[vehicleId];
+            const _busLabel = _vc ? _vc.vehicle_number : `BUS-${vehicleId}`;
+            const _routeLabel = _vc && _vc.route_name ? _vc.route_name : 'Unassigned';
+
+            const statusStr = (location.status || "ACTIVE").toUpperCase();
+            let statusBadge = `<span class="vehicle-status" style="color: #16a34a; font-weight: bold;">🟢 Active</span>`;
+            if (statusStr === "IDLE") {
+                statusBadge = `<span class="vehicle-status" style="color: #d97706; font-weight: bold;">🟡 Idle</span>`;
+            } else if (statusStr === "OFFLINE" || statusStr === "INACTIVE") {
+                statusBadge = `<span class="vehicle-status" style="color: #dc2626; font-weight: bold;">🔴 ${statusStr === "INACTIVE" ? "Inactive" : "Offline"}</span>`;
+            }
+
+            // Build rich popup content satisfying Requirement 8:
+            // 1. Vehicle number, 2. Status, 3. Route name, 4. Raw GPS coordinates,
+            // 5. Matched road name, 6. Matching confidence, 7. Snap distance
+            const rawGpsDisplay = `📍 Raw GPS: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+            let roadMatchDisplay = "";
+            if (isMatched) {
+                const confPercent = Math.round((location.matched.confidence || 0) * 100);
+                const snapDistStr = typeof location.matched.distance_meters === 'number'
+                    ? `${location.matched.distance_meters}m`
+                    : '0.0m';
+                roadMatchDisplay = `
+                    <div style="margin-top:5px; padding:4px 6px; background:#f0fdf4; border-radius:4px; border:1px solid #bbf7d0; font-size:12px; color:#166534;">
+                        <strong>🛣️ Road:</strong> ${location.matched.road_name || 'Matched Road'}<br>
+                        <strong>🎯 Confidence:</strong> ${confPercent}%<br>
+                        <strong>📏 Snap Distance:</strong> ${snapDistStr}
+                    </div>
+                `;
+            } else {
+                roadMatchDisplay = `
+                    <div style="margin-top:5px; padding:4px 6px; background:#f3f4f6; border-radius:4px; border:1px solid #e5e7eb; font-size:12px; color:#4b5563;">
+                        <strong>🛣️ Road:</strong> Unmatched (Raw GPS)<br>
+                        <strong>🎯 Confidence:</strong> N/A<br>
+                        <strong>📏 Snap Distance:</strong> N/A
+                    </div>
+                `;
+            }
+
+            // Live ETA badge in popup
+            let _etaBadge = "";
+            if (location.next_stop && location.eta && location.eta.length > 0) {
+                if (location.eta_status === 'PAUSED') {
+                    _etaBadge = `<div style="margin-top:5px; font-size:12px; color:#d97706; font-weight:bold;">🚏 Next Stop: ${location.next_stop.stop_name} (Paused / Idle)</div>`;
+                } else {
+                    _etaBadge = `<div style="margin-top:5px; font-size:12px; color:#2563eb; font-weight:bold;">🚏 Next Stop: ${location.next_stop.stop_name} • ${location.eta[0].formatted} (${location.eta[0].distance_meters}m)</div>`;
+                }
+            } else if (location.status === "OFFLINE") {
+                _etaBadge = `<div style="margin-top:5px; font-size:12px; color:#dc2626;">⚪ Vehicle Offline</div>`;
+            } else if (!_vc || !_vc.route_id) {
+                _etaBadge = `<div style="margin-top:5px; font-size:12px; color:#6b7280;">⚪ Unassigned to route</div>`;
+            }
+
+            const _popupHtml = `
+                <div style="min-width:200px; font-family:sans-serif; line-height:1.4;">
+                    <div style="font-size:14px; font-weight:bold; color:#1e293b;">🚌 ${_busLabel}</div>
+                    <div style="font-size:12px; color:#334155; margin-top:2px;"><strong>Route:</strong> ${_routeLabel}</div>
+                    <div style="font-size:12px; color:#334155; margin-top:2px;"><strong>Status:</strong> ${statusBadge}</div>
+                    <div style="font-size:12px; color:#475569; margin-top:4px;">${rawGpsDisplay}</div>
+                    ${roadMatchDisplay}
+                    ${_etaBadge}
+                </div>
+            `;
+
+            const roadSubtext = isMatched
+                ? `<small style="color:#16a34a;">🛣️ ${location.matched.road_name || 'Road snapped'}</small>`
+                : `<small>📍 ${latitude.toFixed(6)}, ${longitude.toFixed(6)}</small>`;
+
+            let nextStopSubtext = "";
+            if (location.next_stop && location.eta && location.eta.length > 0) {
+                const isPaused = location.eta_status === 'PAUSED';
+                nextStopSubtext = `<br><small style="color:${isPaused ? '#d97706' : '#2563eb'}; font-weight:600;">🚏 Next: ${location.next_stop.stop_name} (${isPaused ? 'Paused' : location.eta[0].formatted})</small>`;
+            } else if (!_vc || !_vc.route_id) {
+                nextStopSubtext = `<br><small style="color:#6b7280;">⚪ Unassigned</small>`;
+            }
+
+            vehicleRow.innerHTML = `
+                <div>
+                    <span class="vehicle-name">🚌 ${_busLabel}</span><br>
+                    ${roadSubtext}
+                    ${nextStopSubtext}
+                </div>
+                <div>
+                    <span>💨 ${location.speed || 0} km/h</span><br>
+                    ${statusBadge}
+                </div>
+            `;
+
+            // Requirement 6: Update existing marker rather than creating duplicates
+            if (!busMarkers[vehicleId]) {
+                busMarkers[vehicleId] = L.marker([markerLat, markerLng]).addTo(map);
+                busMarkers[vehicleId].bindPopup(_popupHtml);
+            } else {
+                busMarkers[vehicleId].setLatLng([markerLat, markerLng]);
+                if (busMarkers[vehicleId].getPopup()) {
+                    busMarkers[vehicleId].setPopupContent(_popupHtml);
+                } else {
+                    busMarkers[vehicleId].bindPopup(_popupHtml);
+                }
+            }
+
+            // Requirement 7: Map pans/zooms appropriately without repeatedly resetting user's zoom level
+            if (!hasInitialMapPosition) {
+                map.setView([markerLat, markerLng], Math.max(map.getZoom(), 15));
+                hasInitialMapPosition = true;
+            } else if (selectedVehicleId === vehicleId || selectedVehicleId === null) {
+                map.panTo([markerLat, markerLng], { animate: true, duration: 0.6 });
+            }
+
+            // Realtime refresh of the Arrival Information / ETA board if this route or bus is active
+            const activeSelRoute = document.getElementById("route-map-selector") ? document.getElementById("route-map-selector").value : "";
+            if ((activeSelRoute && Number(activeSelRoute) === (_vc ? _vc.route_id : null)) || selectedVehicleId === vehicleId) {
+                refreshEtaBoard();
+            }
+        });
+
+        async function loadInitialVehicles() {
+            try {
+                const res = await fetch("/api/vehicles");
+                const vehicles = await res.json();
+                populateSimVehicleSelector(vehicles);
+                const fleetList = document.getElementById("fleet-list");
+                if (vehicles && vehicles.length > 0 && fleetList) {
+                    fleetList.innerHTML = "";
+                    vehicles.forEach((v) => {
+                        vehicleDataCache[v.id] = v; // Cache vehicle info for map popups
+                        let vehicleRow = document.getElementById(`vehicle-${v.id}`);
+                        if (!vehicleRow) {
+                            vehicleRow = document.createElement("div");
+                            vehicleRow.id = `vehicle-${v.id}`;
+                            vehicleRow.className = "vehicle-row";
+                            fleetList.appendChild(vehicleRow);
+
+                            vehicleRow.addEventListener("click", () => {
+                                const marker = busMarkers[v.id];
+                                if (!marker) return;
+                                if (selectedVehicleId !== null) {
+                                    const prev = document.getElementById(`vehicle-${selectedVehicleId}`);
+                                    if (prev) prev.classList.remove("selected");
+                                }
+                                selectedVehicleId = v.id;
+                                vehicleRow.classList.add("selected");
+                                map.flyTo(marker.getLatLng(), 17, { duration: 1 });
+                                marker.openPopup();
+                            });
+                        }
+                        const statusStr = (v.status || "INACTIVE").toUpperCase();
+                        let statusBadge = `<span class="vehicle-status" style="color: #16a34a; font-weight: bold;">🟢 Active</span>`;
+                        if (statusStr === "IDLE") {
+                            statusBadge = `<span class="vehicle-status" style="color: #d97706; font-weight: bold;">🟡 Idle</span>`;
+                        } else if (statusStr === "OFFLINE" || statusStr === "INACTIVE") {
+                            statusBadge = `<span class="vehicle-status" style="color: #dc2626; font-weight: bold;">🔴 ${statusStr === "INACTIVE" ? "Inactive" : "Offline"}</span>`;
+                        }
+
+                        vehicleRow.innerHTML = `
+                            <div>
+                                <span class="vehicle-name">🚌 BUS-${v.id} (${v.vehicle_number})</span>
+                            </div>
+                            <div>
+                                ${statusBadge}
+                            </div>
+                        `;
+                    });
+                }
+            } catch (err) {
+                console.error("Failed to load initial vehicles:", err);
+            }
+        }
+
+        // ============================================================================
+        // VEHICLE MANAGEMENT LOGIC (Admin Controlled)
+        // ============================================================================
+        async function fetchVehicles() {
+            try {
+                const search = document.getElementById('vehicle-search').value;
+                const status = document.getElementById('vehicle-status-filter').value;
+                let url = "/api/vehicles?";
+                if (search) url += `search=${encodeURIComponent(search)}&`;
+                if (status) url += `status=${encodeURIComponent(status)}&`;
+
+                const res = await fetch(url, { headers: getAuthHeaders() });
+                const vehicles = await res.json();
+                const tbody = document.getElementById('vehicles-table-body');
+                tbody.innerHTML = "";
+
+                if (vehicles.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7">No vehicles found.</td></tr>`;
+                    return;
+                }
+
+                vehicles.forEach(v => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${v.id}</td>
+                        <td><strong>${v.vehicle_number}</strong></td>
+                        <td>${v.vehicle_type}</td>
+                        <td>${v.driver_name ? `👤 ${v.driver_name}` : '<em style="color:#9ca3af;">Unassigned</em>'}</td>
+                        <td>${v.route_name || '<em style="color:#9ca3af;">Unassigned</em>'}</td>
+                        <td><strong>${v.status}</strong></td>
+                        <td>
+                            <button class="btn btn-sm btn-secondary" onclick="editVehicle(${v.id}, '${v.vehicle_number}', '${v.vehicle_type}', '${v.driver_id || ''}', '${v.route_id || ''}', '${v.status}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteVehicle(${v.id})">Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                showAlert("Failed to load vehicles", true);
+            }
+        }
+
+        async function populateRouteDropdown() {
+            try {
+                const res = await fetch("/api/routes");
+                const routes = await res.json();
+                const select = document.getElementById('v-route');
+                select.innerHTML = '<option value="">-- Select Route --</option>';
+                routes.forEach(r => {
+                    select.innerHTML += `<option value="${r.id}">${r.route_name}</option>`;
+                });
+            } catch (err) {
+                console.error("Failed to load routes for dropdown", err);
+            }
+        }
+
+        async function populateDriverDropdown() {
+            try {
+                const res = await fetch("/api/users/drivers", { headers: getAuthHeaders() });
+                if (!res.ok) return;
+                const drivers = await res.json();
+                const select = document.getElementById('v-driver');
+                select.innerHTML = '<option value="">-- No Driver Assigned --</option>';
+                drivers.forEach(d => {
+                    select.innerHTML += `<option value="${d.id}">${d.name} (${d.email})</option>`;
+                });
+            } catch (err) {
+                console.error("Failed to load drivers", err);
+            }
+        }
+
+        function showVehicleForm() {
+            document.getElementById('vehicle-edit-id').value = "";
+            document.getElementById('vehicle-form-title').textContent = "Add New Vehicle";
+            document.getElementById('v-number').value = "";
+            document.getElementById('v-type').value = "college_bus";
+            document.getElementById('v-driver').value = "";
+            document.getElementById('v-route').value = "";
+            document.getElementById('v-status').value = "INACTIVE";
+            document.getElementById('vehicle-form-container').style.display = "block";
+        }
+
+        function hideVehicleForm() {
+            document.getElementById('vehicle-form-container').style.display = "none";
+        }
+
+        function editVehicle(id, number, type, driverId, routeId, status) {
+            document.getElementById('vehicle-edit-id').value = id;
+            document.getElementById('vehicle-form-title').textContent = `Edit Vehicle (ID: ${id})`;
+            document.getElementById('v-number').value = number;
+            document.getElementById('v-type').value = type;
+            document.getElementById('v-driver').value = driverId || "";
+            document.getElementById('v-route').value = routeId || "";
+            document.getElementById('v-status').value = status || "INACTIVE";
+            document.getElementById('vehicle-form-container').style.display = "block";
+        }
+
+        async function saveVehicle() {
+            const id = document.getElementById('vehicle-edit-id').value;
+            const number = document.getElementById('v-number').value.trim();
+            const type = document.getElementById('v-type').value.trim();
+            const driverId = document.getElementById('v-driver').value;
+            const routeId = document.getElementById('v-route').value;
+            const status = document.getElementById('v-status').value;
+
+            if (!number || !type) {
+                showAlert("Vehicle Number and Type are required!", true);
+                return;
+            }
+
+            const payload = {
+                vehicle_number: number,
+                vehicle_type: type,
+                driver_id: driverId ? Number(driverId) : null,
+                route_id: routeId ? Number(routeId) : null,
+                status: status
+            };
+
+            try {
+                const url = id ? `/api/vehicles/${id}` : "/api/vehicles";
+                const method = id ? "PUT" : "POST";
+                const res = await fetch(url, {
+                    method: method,
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    showAlert(data.message || "Vehicle saved successfully!");
+                    hideVehicleForm();
+                    fetchVehicles();
+                    loadInitialVehicles();
+                } else {
+                    showAlert(data.message || "Failed to save vehicle", true);
+                }
+            } catch (err) {
+                showAlert("Error connecting to server", true);
+            }
+        }
+
+        async function deleteVehicle(id) {
+            if (!confirm(`Are you sure you want to delete Vehicle ID ${id}?`)) return;
+
+            try {
+                const res = await fetch(`/api/vehicles/${id}`, {
+                    method: "DELETE",
+                    headers: getAuthHeaders()
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showAlert(data.message || "Vehicle deleted successfully!");
+                    fetchVehicles();
+                    loadInitialVehicles();
+                } else {
+                    showAlert(data.message || "Failed to delete vehicle", true);
+                }
+            } catch (err) {
+                showAlert("Error connecting to server", true);
+            }
+        }
+
+        // ============================================================================
+        // ROUTES & BUS STOPS MANAGEMENT LOGIC
+        // ============================================================================
+        let activeRouteId = null;
+
+        async function fetchRoutes() {
+            try {
+                const res = await fetch("/api/routes", { headers: getAuthHeaders() });
+                const routes = await res.json();
+                const tbody = document.getElementById('routes-table-body');
+                tbody.innerHTML = "";
+
+                if (routes.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4">No routes found.</td></tr>`;
+                    return;
+                }
+
+                routes.forEach(r => {
+                    const tr = document.createElement('tr');
+                    tr.style.cursor = "pointer";
+                    if (activeRouteId === r.id) tr.style.background = "#eff6ff";
+
+                    tr.innerHTML = `
+                        <td>${r.id}</td>
+                        <td><strong>${r.route_name}</strong><br><small style="color:#6b7280;">${r.description || ''}</small></td>
+                        <td>${r.stop_count || 0} stops</td>
+                        <td>
+                            <button class="btn btn-sm" onclick="selectRoute(${r.id}, '${r.route_name}')">Select</button>
+                            <button class="btn btn-sm btn-secondary" onclick="editRoute(${r.id}, '${r.route_name}', '${r.description || ''}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteRoute(${r.id})">Del</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+                loadRoutesIntoSelector();
+            } catch (err) {
+                showAlert("Failed to load routes", true);
+            }
+        }
+
+        function showRouteForm() {
+            document.getElementById('route-edit-id').value = "";
+            document.getElementById('route-form-title').textContent = "Create Route";
+            document.getElementById('r-name').value = "";
+            document.getElementById('r-desc').value = "";
+            document.getElementById('route-form-container').style.display = "block";
+        }
+
+        function hideRouteForm() {
+            document.getElementById('route-form-container').style.display = "none";
+        }
+
+        function editRoute(id, name, desc) {
+            document.getElementById('route-edit-id').value = id;
+            document.getElementById('route-form-title').textContent = `Edit Route (ID: ${id})`;
+            document.getElementById('r-name').value = name;
+            document.getElementById('r-desc').value = desc;
+            document.getElementById('route-form-container').style.display = "block";
+        }
+
+        async function saveRoute() {
+            const id = document.getElementById('route-edit-id').value;
+            const name = document.getElementById('r-name').value.trim();
+            const desc = document.getElementById('r-desc').value.trim();
+
+            if (!name) {
+                showAlert("Route name is required!", true);
+                return;
+            }
+
+            try {
+                const url = id ? `/api/routes/${id}` : "/api/routes";
+                const method = id ? "PUT" : "POST";
+                const res = await fetch(url, {
+                    method: method,
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ route_name: name, description: desc })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    showAlert(data.message || "Route saved successfully!");
+                    hideRouteForm();
+                    fetchRoutes();
+                } else {
+                    showAlert(data.message || "Failed to save route", true);
+                }
+            } catch (err) {
+                showAlert("Error connecting to server", true);
+            }
+        }
+
+        async function deleteRoute(id) {
+            if (!confirm(`Are you sure you want to delete Route ID ${id}? This will unassign vehicles and remove its bus stops.`)) return;
+
+            try {
+                const res = await fetch(`/api/routes/${id}`, {
+                    method: "DELETE",
+                    headers: getAuthHeaders()
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showAlert(data.message || "Route deleted successfully!");
+                    if (activeRouteId === id) {
+                        activeRouteId = null;
+                        document.getElementById('selected-route-title').textContent = "🚏 Bus Stops";
+                        document.getElementById('add-stop-btn').style.display = "none";
+                        document.getElementById('no-route-selected').style.display = "block";
+                        document.getElementById('stops-table-container').style.display = "none";
+                    }
+                    fetchRoutes();
+                } else {
+                    showAlert(data.message || "Failed to delete route", true);
+                }
+            } catch (err) {
+                showAlert("Error connecting to server", true);
+            }
+        }
+
+        async function selectRoute(routeId, routeName) {
+            activeRouteId = routeId;
+            document.getElementById('selected-route-title').textContent = `🚏 Bus Stops for ${routeName}`;
+            document.getElementById('add-stop-btn').style.display = "inline-block";
+            document.getElementById('no-route-selected').style.display = "none";
+            document.getElementById('stops-table-container').style.display = "block";
+            fetchRoutes();
+            fetchStopsForRoute(routeId);
+        }
+
+        async function fetchStopsForRoute(routeId) {
+            try {
+                const res = await fetch(`/api/routes/${routeId}/stops`);
+                const stops = await res.json();
+                const tbody = document.getElementById('stops-table-body');
+                tbody.innerHTML = "";
+
+                if (stops.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4">No bus stops added for this route.</td></tr>`;
+                    return;
+                }
+
+                stops.forEach((s, idx) => {
+                    const tr = document.createElement('tr');
+                    const isWp = s.stop_type === 'waypoint' || (s.stop_name && s.stop_name.toLowerCase().includes('waypoint'));
+                    const isDest = s.stop_type === 'destination' || (s.stop_name && s.stop_name.toLowerCase().includes('destination'));
+                    const isStart = idx === 0 && !isWp;
+
+                    let typeBadge = `<span style="background:#eff6ff; color:#1d4ed8; font-size:11px; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">🚏 Pickup Stop</span>`;
+                    if (isWp) {
+                        typeBadge = `<span style="background:#fef3c7; color:#92400e; font-size:11px; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">🔶 Waypoint (Road Guide)</span>`;
+                    } else if (isDest) {
+                        typeBadge = `<span style="background:#fee2e2; color:#b91c1c; font-size:11px; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">🏁 Destination</span>`;
+                    } else if (isStart) {
+                        typeBadge = `<span style="background:#dcfce7; color:#15803d; font-size:11px; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">🚩 Start / Pickup</span>`;
+                    }
+
+                    const safeName = (s.stop_name || '').replace(/'/g, "\\'");
+                    const safeType = s.stop_type || (isWp ? 'waypoint' : (isDest ? 'destination' : 'pickup'));
+
+                    tr.innerHTML = `
+                        <td><strong>${s.stop_order}</strong></td>
+                        <td>${s.stop_name} ${typeBadge}</td>
+                        <td><small>${Number(s.latitude).toFixed(4)}, ${Number(s.longitude).toFixed(4)}</small></td>
+                        <td>
+                            <button class="btn btn-sm btn-secondary" onclick="editStop(${s.id}, '${safeName}', ${s.latitude}, ${s.longitude}, ${s.stop_order}, '${safeType}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteStop(${s.id})">Del</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                showAlert("Failed to load bus stops", true);
+            }
+        }
+
+        function showStopForm() {
+            if (!activeRouteId) return;
+            document.getElementById('stop-edit-id').value = "";
+            document.getElementById('stop-form-title').textContent = "Add Bus Stop";
+            document.getElementById('s-name').value = "";
+            document.getElementById('s-lat').value = "26.9124";
+            document.getElementById('s-lng').value = "75.7873";
+            document.getElementById('s-order').value = "";
+            const typeEl = document.getElementById('s-type');
+            if (typeEl) typeEl.value = "pickup";
+            document.getElementById('stop-form-container').style.display = "block";
+        }
+
+        function hideStopForm() {
+            document.getElementById('stop-form-container').style.display = "none";
+        }
+
+        function editStop(id, name, lat, lng, order, type) {
+            document.getElementById('stop-edit-id').value = id;
+            document.getElementById('stop-form-title').textContent = `Edit Bus Stop (ID: ${id})`;
+            document.getElementById('s-name').value = name;
+            document.getElementById('s-lat').value = lat;
+            document.getElementById('s-lng').value = lng;
+            document.getElementById('s-order').value = order;
+            const typeEl = document.getElementById('s-type');
+            if (typeEl) typeEl.value = type || "pickup";
+            document.getElementById('stop-form-container').style.display = "block";
+        }
+
+        async function saveStop() {
+            if (!activeRouteId) return;
+            const stopId = document.getElementById('stop-edit-id').value;
+            const name = document.getElementById('s-name').value.trim();
+            const lat = document.getElementById('s-lat').value;
+            const lng = document.getElementById('s-lng').value;
+            const order = document.getElementById('s-order').value;
+            const typeEl = document.getElementById('s-type');
+            const stopType = typeEl ? typeEl.value : "pickup";
+
+            if (!name) {
+                showAlert("Stop name is required!", true);
+                return;
+            }
+
+            const latitude = Number(lat);
+            const longitude = Number(lng);
+            if (isNaN(latitude) || latitude < -90 || latitude > 90 || isNaN(longitude) || longitude < -180 || longitude > 180) {
+                showAlert("Invalid coordinates! Latitude must be between -90 and 90, Longitude between -180 and 180.", true);
+                return;
+            }
+
+            const payload = {
+                stop_name: name,
+                latitude: latitude,
+                longitude: longitude,
+                stop_order: order ? Number(order) : 1,
+                stop_type: stopType
+            };
+
+            try {
+                const url = stopId ? `/api/routes/stops/${stopId}` : `/api/routes/${activeRouteId}/stops`;
+                const method = stopId ? "PUT" : "POST";
+
+                const res = await fetch(url, {
+                    method: method,
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    showAlert(data.message || "Bus stop saved successfully!");
+                    hideStopForm();
+                    fetchStopsForRoute(activeRouteId);
+                    fetchRoutes();
+                } else {
+                    showAlert(data.message || "Failed to save bus stop", true);
+                }
+            } catch (err) {
+                showAlert("Error connecting to server", true);
+            }
+        }
+
+        async function deleteStop(stopId) {
+            if (!confirm(`Are you sure you want to delete Bus Stop ID ${stopId}?`)) return;
+
+            try {
+                const res = await fetch(`/api/routes/stops/${stopId}`, {
+                    method: "DELETE",
+                    headers: getAuthHeaders()
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showAlert(data.message || "Bus stop deleted successfully!");
+                    fetchStopsForRoute(activeRouteId);
+                    fetchRoutes();
+                } else {
+                    showAlert(data.message || "Failed to delete bus stop", true);
+                }
+            } catch (err) {
+                showAlert("Error connecting to server", true);
+            }
+        }
+
+        // ============================================================================
+        // PHASE 4: ROUTE VISUALIZATION ON MAP
+        // ============================================================================
+
+        /**
+         * Populates the route-map-selector dropdown with all routes from the API.
+         * Called once on socket connect. Public endpoint — no auth needed.
+         */
+        async function loadRoutesIntoSelector() {
+            try {
+                const res = await fetch('/api/routes');
+                if (!res.ok) return;
+                const routes = await res.json();
+                const select = document.getElementById('route-map-selector');
+                if (!select) return;
+                select.innerHTML = '<option value="">— Buses only —</option>';
+                if (routes.length === 0) {
+                    select.innerHTML += '<option value="" disabled>No routes defined yet</option>';
+                    return;
+                }
+                routes.forEach(r => {
+                    const stopLabel = r.stop_count === 1 ? '1 stop' : `${r.stop_count} stops`;
+                    select.innerHTML += `<option value="${r.id}">${r.route_name} (${stopLabel})</option>`;
+                });
+            } catch (err) {
+                console.error('Failed to load routes into selector:', err);
+            }
+        }
+
+        // Configurable Routing Service Endpoint (OSRM public demo API for academic demo; replaceable with self-hosted instance)
+        const OSRM_ROUTER_BASE_URL = 'https://router.project-osrm.org/route/v1/driving';
+
+        // Request sequence counter to avoid race conditions with out-of-order responses
+        let activeRouteRequestId = 0;
+
+        /**
+         * Called when the route-map-selector value changes.
+         * Clears the route layer, then draws the selected route if one is chosen.
+         */
+        function onRouteMapSelected() {
+            activeRouteRequestId++; // Invalidate any inflight routing request
+            const routeId = document.getElementById('route-map-selector').value;
+            const info = document.getElementById('route-map-info');
+            clearRouteLayer();
+            if (!routeId) {
+                if (info) info.textContent = '';
+                refreshEtaBoard(null);
+                return;
+            }
+            loadRouteOnMap(Number(routeId));
+            refreshEtaBoard(Number(routeId));
+        }
+
+        /**
+         * Clears all route geometry (polyline + stop markers) from the map.
+         * busMarkers{} in the separate map layer are NEVER touched.
+         */
+        function clearRouteLayer() {
+            routeLayer.clearLayers();
+        }
+
+        /**
+         * Helper to validate coordinates
+         */
+        function isValidStopCoord(lat, lng) {
+            const latitude = Number(lat);
+            const longitude = Number(lng);
+            return !isNaN(latitude) && !isNaN(longitude) &&
+                   latitude >= -90 && latitude <= 90 &&
+                   longitude >= -180 && longitude <= 180;
+        }
+
+        /**
+         * Refreshes the Arrival Information / ETA board for a route or selected vehicle (Phase 5).
+         */
+        async function refreshEtaBoard(forcedRouteId = null, forcedVehicleId = null) {
+            const board = document.getElementById("eta-board-content");
+            const routeLabel = document.getElementById("eta-active-route-label");
+            if (!board) return;
+
+            const selectorVal = document.getElementById("route-map-selector") ? document.getElementById("route-map-selector").value : "";
+            const targetRouteId = forcedRouteId !== null ? forcedRouteId : (selectorVal ? Number(selectorVal) : null);
+            const targetVehicleId = forcedVehicleId !== null ? forcedVehicleId : selectedVehicleId;
+
+            if (targetRouteId) {
+                try {
+                    const res = await fetch(`/api/routes/${targetRouteId}/eta`);
+                    if (!res.ok) {
+                        board.innerHTML = `<p style="color:#dc2626; margin:0;">Failed to load arrival information for Route ${targetRouteId}.</p>`;
+                        return;
+                    }
+                    const data = await res.json();
+                    if (routeLabel) routeLabel.textContent = `Route: ${data.route_name || targetRouteId}`;
+
+                    if (!data.stop_arrivals || data.stop_arrivals.length === 0) {
+                        board.innerHTML = `<p style="color:#6b7280; margin:0;">No stops defined for this route.</p>`;
+                        return;
+                    }
+
+                    let html = `
+                        <div style="overflow-x:auto;">
+                            <table style="width:100%; border-collapse:collapse; font-size:14px; text-align:left;">
+                                <thead>
+                                    <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0; color:#475569;">
+                                        <th style="padding:10px 12px; width:45px;">#</th>
+                                        <th style="padding:10px 12px;">Bus Stop</th>
+                                        <th style="padding:10px 12px;">Next Arriving Bus</th>
+                                        <th style="padding:10px 12px;">Remaining Distance</th>
+                                        <th style="padding:10px 12px;">Estimated Arrival (ETA)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+
+                    data.stop_arrivals.forEach(stop => {
+                        const arr = stop.next_arrival;
+                        let busBadge = `<span style="color:#6b7280;">— None —</span>`;
+                        let distText = `<span style="color:#6b7280;">—</span>`;
+                        let etaBadge = `<span style="color:#6b7280;">No bus approaching</span>`;
+
+                        if (arr) {
+                            busBadge = `<strong>🚌 ${arr.vehicle_number}</strong>`;
+                            distText = `<strong>${arr.distance_meters >= 1000 ? (arr.distance_meters / 1000).toFixed(1) + ' km' : arr.distance_meters + ' m'}</strong>`;
+                            if (arr.is_paused) {
+                                etaBadge = `<span style="background:#fef3c7; color:#92400e; padding:3px 8px; border-radius:12px; font-weight:600; font-size:12px;">🟡 Paused (Idle)</span>`;
+                            } else if (arr.eta_seconds <= 45) {
+                                etaBadge = `<span style="background:#dcfce7; color:#166534; padding:3px 8px; border-radius:12px; font-weight:600; font-size:12px;">🟢 Arriving now</span>`;
+                            } else {
+                                etaBadge = `<span style="background:#dbeafe; color:#1e40af; padding:3px 8px; border-radius:12px; font-weight:600; font-size:12px;">🟢 ${arr.formatted}</span>`;
+                            }
+                        }
+
+                        html += `
+                            <tr style="border-bottom:1px solid #f1f5f9;">
+                                <td style="padding:10px 12px; font-weight:bold; color:#2563eb;">${stop.stop_order}</td>
+                                <td style="padding:10px 12px; font-weight:600;">${stop.stop_name}</td>
+                                <td style="padding:10px 12px;">${busBadge}</td>
+                                <td style="padding:10px 12px;">${distText}</td>
+                                <td style="padding:10px 12px;">${etaBadge}</td>
+                            </tr>
+                        `;
+                    });
+
+                    html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                    board.innerHTML = html;
+
+                } catch (err) {
+                    console.error("Error refreshing ETA board:", err);
+                    board.innerHTML = `<p style="color:#dc2626; margin:0;">Error loading arrival information.</p>`;
+                }
+            } else if (targetVehicleId) {
+                // Show selected vehicle's upcoming stops
+                try {
+                    const res = await fetch(`/api/vehicles/${targetVehicleId}/eta`);
+                    if (!res.ok) {
+                        board.innerHTML = `<p style="color:#dc2626; margin:0;">Failed to load ETA for vehicle ${targetVehicleId}.</p>`;
+                        return;
+                    }
+                    const data = await res.json();
+                    if (routeLabel) routeLabel.textContent = `Vehicle: ${data.vehicle_number} (${data.route_name || 'Unassigned'})`;
+
+                    if (!data.route_id) {
+                        board.innerHTML = `<p style="color:#6b7280; margin:0;">🚌 ${data.vehicle_number} is unassigned to any route. No stops defined.</p>`;
+                        return;
+                    }
+
+                    if (data.status === "OFFLINE" || data.status === "INACTIVE") {
+                        board.innerHTML = `<p style="color:#dc2626; margin:0;">🔴 ${data.vehicle_number} is offline. No live arrival estimates available.</p>`;
+                        return;
+                    }
+
+                    if (!data.etas || data.etas.length === 0) {
+                        board.innerHTML = `<p style="color:#6b7280; margin:0;">${data.message || 'No upcoming stops for this vehicle.'}</p>`;
+                        return;
+                    }
+
+                    let html = `
+                        <div style="overflow-x:auto;">
+                            <table style="width:100%; border-collapse:collapse; font-size:14px; text-align:left;">
+                                <thead>
+                                    <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0; color:#475569;">
+                                        <th style="padding:10px 12px; width:45px;">#</th>
+                                        <th style="padding:10px 12px;">Upcoming Stop</th>
+                                        <th style="padding:10px 12px;">Remaining Distance</th>
+                                        <th style="padding:10px 12px;">Estimated Arrival (ETA)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+
+                    data.etas.forEach(e => {
+                        let etaBadge = `<span style="background:#dbeafe; color:#1e40af; padding:3px 8px; border-radius:12px; font-weight:600; font-size:12px;">🟢 ${e.formatted}</span>`;
+                        if (data.is_paused) {
+                            etaBadge = `<span style="background:#fef3c7; color:#92400e; padding:3px 8px; border-radius:12px; font-weight:600; font-size:12px;">🟡 Paused (Idle)</span>`;
+                        } else if (e.eta_seconds <= 45) {
+                            etaBadge = `<span style="background:#dcfce7; color:#166534; padding:3px 8px; border-radius:12px; font-weight:600; font-size:12px;">🟢 Arriving now</span>`;
+                        }
+
+                        html += `
+                            <tr style="border-bottom:1px solid #f1f5f9;">
+                                <td style="padding:10px 12px; font-weight:bold; color:#2563eb;">${e.stop_order}</td>
+                                <td style="padding:10px 12px; font-weight:600;">${e.stop_name}</td>
+                                <td style="padding:10px 12px;">${e.distance_meters >= 1000 ? (e.distance_meters / 1000).toFixed(1) + ' km' : e.distance_meters + ' m'}</td>
+                                <td style="padding:10px 12px;">${etaBadge}</td>
+                            </tr>
+                        `;
+                    });
+
+                    html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                    board.innerHTML = html;
+
+                } catch (err) {
+                    console.error("Error refreshing vehicle ETA board:", err);
+                    board.innerHTML = `<p style="color:#dc2626; margin:0;">Error loading vehicle arrival information.</p>`;
+                }
+            } else {
+                if (routeLabel) routeLabel.textContent = `Route: None selected`;
+                board.innerHTML = `<p style="color:#6b7280; margin:0;">Select a route from the dropdown above or click an active vehicle to view upcoming stops and live arrival estimates.</p>`;
+            }
+        }
+
+        /**
+         * Fetches route details and draws:
+         *   1. A road-following polyline via OSRM (or clearly-labeled direct fallback on failure)
+         *   2. Numbered stop markers with detailed popups including live arrival predictions (Phase 5)
+         * Uses the existing public endpoint: GET /api/routes/:id
+         */
+        async function loadRouteOnMap(routeId) {
+            const currentReqId = ++activeRouteRequestId;
+            const info = document.getElementById('route-map-info');
+            if (info) info.textContent = 'Calculating road route...';
+
+            try {
+                const res = await fetch(`/api/routes/${routeId}`);
+                if (!res.ok) {
+                    if (currentReqId === activeRouteRequestId && info) info.textContent = 'Route not found.';
+                    return;
+                }
+                const data = await res.json();
+                const { route, stops } = data;
+
+                // Check if user changed selection while route details were loading
+                if (currentReqId !== activeRouteRequestId) return;
+
+                if (!stops || stops.length === 0) {
+                    if (info) info.textContent = `${route.route_name} — No stops defined yet. Add stops via the Routes tab.`;
+                    return;
+                }
+
+                // Sort by stop_order and filter valid coordinates
+                const sorted = [...stops]
+                    .sort((a, b) => Number(a.stop_order) - Number(b.stop_order))
+                    .filter(s => isValidStopCoord(s.latitude, s.longitude));
+
+                if (sorted.length === 0) {
+                    if (info) info.textContent = `${route.route_name} — All stops have invalid coordinates.`;
+                    return;
+                }
+
+                // Fetch live stop arrivals for this route to populate stop popups (Phase 5)
+                const stopArrivalMap = {};
+                try {
+                    const etaRes = await fetch(`/api/routes/${routeId}/eta`);
+                    if (etaRes.ok) {
+                        const etaData = await etaRes.json();
+                        if (etaData.stop_arrivals) {
+                            etaData.stop_arrivals.forEach(sa => {
+                                stopArrivalMap[sa.stop_id] = sa.next_arrival;
+                            });
+                        }
+                    }
+                } catch (etaErr) {
+                    console.warn("Failed to load initial route ETAs:", etaErr);
+                }
+
+                clearRouteLayer();
+
+                // 1. Single Stop Edge Case
+                if (sorted.length === 1) {
+                    const single = sorted[0];
+                    const lat = Number(single.latitude);
+                    const lng = Number(single.longitude);
+
+                    const stopIcon = L.divIcon({
+                        className: 'stop-marker-numbered',
+                        html: `<div style="background:#ffffff; color:#2563eb; font-weight:bold; font-size:11px; width:22px; height:22px; border-radius:50%; border:3px solid #2563eb; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 4px rgba(0,0,0,0.25);">${single.stop_order}</div>`,
+                        iconSize: [22, 22],
+                        iconAnchor: [11, 11]
+                    });
+
+                    let arrivalText = '<div style="margin-top:6px; font-size:12px; color:#6b7280;"><em>No vehicles currently approaching</em></div>';
+                    const arr = stopArrivalMap[single.id];
+                    if (arr) {
+                        if (arr.is_paused) {
+                            arrivalText = `<div style="margin-top:6px; padding:4px 8px; background:#fef3c7; border-left:3px solid #d97706; font-size:12px;"><strong>🚌 ${arr.vehicle_number}</strong>: <span style="color:#d97706; font-weight:bold;">Paused (Idle)</span> (${arr.distance_meters}m)</div>`;
+                        } else if (arr.eta_seconds <= 45) {
+                            arrivalText = `<div style="margin-top:6px; padding:4px 8px; background:#dcfce7; border-left:3px solid #16a34a; font-size:12px;"><strong>🚌 ${arr.vehicle_number}</strong>: <span style="color:#16a34a; font-weight:bold;">Arriving now</span> (${arr.distance_meters}m)</div>`;
+                        } else {
+                            arrivalText = `<div style="margin-top:6px; padding:4px 8px; background:#eff6ff; border-left:3px solid #2563eb; font-size:12px;"><strong>🚌 ${arr.vehicle_number}</strong>: <span style="color:#16a34a; font-weight:bold;">${arr.formatted}</span> (${arr.distance_meters}m)</div>`;
+                        }
+                    }
+
+                    L.marker([lat, lng], { icon: stopIcon })
+                        .bindPopup(
+                            `<strong>Stop ${single.stop_order}: ${single.stop_name}</strong><br>` +
+                            `📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}<br>` +
+                            `🗺️ <em>${route.route_name}</em>` +
+                            arrivalText
+                        )
+                        .addTo(routeLayer);
+
+                    map.setView([lat, lng], 16);
+                    if (info) info.textContent = `${route.route_name} — 1 stop (single stop, no road route needed)`;
+                    refreshEtaBoard(routeId);
+                    return;
+                }
+
+                // 2. Multi-stop: Attempt OSRM road-following route calculation
+                const coordString = sorted.map(s => `${Number(s.longitude)},${Number(s.latitude)}`).join(';');
+                const osrmUrl = `${OSRM_ROUTER_BASE_URL}/${coordString}?overview=full&geometries=geojson`;
+
+                let roadPolyline = null;
+                let isRoadRoute = false;
+                let routeSummary = '';
+
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 7000);
+
+                    const osrmRes = await fetch(osrmUrl, { signal: controller.signal });
+                    clearTimeout(timeoutId);
+
+                    if (osrmRes.ok) {
+                        const osrmData = await osrmRes.json();
+                        if (osrmData.code === 'Ok' && osrmData.routes && osrmData.routes.length > 0) {
+                            const mainRoute = osrmData.routes[0];
+                            const roadCoords = mainRoute.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+
+                            if (roadCoords.length > 0) {
+                                roadPolyline = L.polyline(roadCoords, {
+                                    color: '#2563eb',
+                                    weight: 5,
+                                    opacity: 0.85,
+                                    lineJoin: 'round'
+                                });
+                                isRoadRoute = true;
+
+                                const distKm = (mainRoute.distance / 1000).toFixed(1);
+                                const estMins = Math.max(1, Math.round(mainRoute.duration / 60));
+                                routeSummary = `${distKm} km • ~${estMins} min est. driving time (no live traffic)`;
+                            }
+                        }
+                    }
+                } catch (osrmErr) {
+                    console.warn('OSRM routing request failed or timed out; falling back to direct connection indicator:', osrmErr);
+                }
+
+                // Verify request is still active before rendering
+                if (currentReqId !== activeRouteRequestId) return;
+
+                // 3. Fallback if OSRM failed / unavailable
+                if (!isRoadRoute) {
+                    const straightCoords = sorted.map(s => [Number(s.latitude), Number(s.longitude)]);
+                    roadPolyline = L.polyline(straightCoords, {
+                        color: '#d97706',
+                        weight: 3,
+                        opacity: 0.7,
+                        dashArray: '6, 8'
+                    });
+                    routeSummary = '⚠️ Road route unavailable — showing direct connection';
+                }
+
+                // Add polyline to routeLayer
+                roadPolyline.addTo(routeLayer);
+
+                // 4. Draw distinct markers on top of polyline: Start, Numbered Pickups, Waypoints, Destination
+                let pickupCounter = 0;
+                let waypointCount = 0;
+                let pickupCount = 0;
+
+                sorted.forEach(s => {
+                    const isWp = (s.stop_type === 'waypoint' || (s.stop_name && s.stop_name.toLowerCase().includes('waypoint')));
+                    const isDest = (s.stop_type === 'destination' || (s.stop_name && s.stop_name.toLowerCase().includes('destination')));
+                    if (isWp) waypointCount++;
+                    else if (!isDest) pickupCount++;
+                });
+
+                sorted.forEach((s, idx) => {
+                    const lat = Number(s.latitude);
+                    const lng = Number(s.longitude);
+
+                    const isWp = (s.stop_type === 'waypoint' || (s.stop_name && s.stop_name.toLowerCase().includes('waypoint')));
+                    const isDest = (s.stop_type === 'destination' || (s.stop_name && s.stop_name.toLowerCase().includes('destination')) || (idx === sorted.length - 1 && sorted.length > 2 && !isWp));
+                    const isStart = (idx === 0 && !isWp);
+
+                    let arrivalText = '<div style="margin-top:6px; font-size:12px; color:#6b7280;"><em>No vehicles currently approaching</em></div>';
+                    const arr = stopArrivalMap[s.id];
+                    if (arr) {
+                        if (arr.is_paused) {
+                            arrivalText = `<div style="margin-top:6px; padding:4px 8px; background:#fef3c7; border-left:3px solid #d97706; font-size:12px;"><strong>🚌 ${arr.vehicle_number}</strong>: <span style="color:#d97706; font-weight:bold;">Paused (Idle)</span> (${arr.distance_meters}m)</div>`;
+                        } else if (arr.eta_seconds <= 45) {
+                            arrivalText = `<div style="margin-top:6px; padding:4px 8px; background:#dcfce7; border-left:3px solid #16a34a; font-size:12px;"><strong>🚌 ${arr.vehicle_number}</strong>: <span style="color:#16a34a; font-weight:bold;">Arriving now</span> (${arr.distance_meters}m)</div>`;
+                        } else {
+                            arrivalText = `<div style="margin-top:6px; padding:4px 8px; background:#eff6ff; border-left:3px solid #2563eb; font-size:12px;"><strong>🚌 ${arr.vehicle_number}</strong>: <span style="color:#16a34a; font-weight:bold;">${arr.formatted}</span> (${arr.distance_meters}m)</div>`;
+                        }
+                    }
+
+                    let stopIcon;
+                    let popupContent;
+
+                    if (isWp) {
+                        // Waypoint: distinct diamond / amber icon, NOT a student pickup stop
+                        stopIcon = L.divIcon({
+                            className: 'stop-marker-waypoint',
+                            html: `<div style="background:#fef3c7; color:#b45309; font-weight:bold; font-size:12px; width:22px; height:22px; border-radius:50%; border:2px solid #d97706; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 4px rgba(0,0,0,0.25);" title="Route Waypoint">🔶</div>`,
+                            iconSize: [22, 22],
+                            iconAnchor: [11, 11]
+                        });
+
+                        popupContent = `
+                            <strong>📍 Route Waypoint: ${s.stop_name}</strong><br>
+                            <span style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:bold; display:inline-block; margin:4px 0;">Road Waypoint (Not a student pickup stop)</span><br>
+                            📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}<br>
+                            🗺️ <em>${route.route_name}</em>
+                            ${arrivalText}
+                        `;
+                    } else if (isDest) {
+                        // Destination: distinct red finish marker
+                        stopIcon = L.divIcon({
+                            className: 'stop-marker-destination',
+                            html: `<div style="background:#dc2626; color:#ffffff; font-weight:bold; font-size:13px; width:28px; height:28px; border-radius:50%; border:3px solid #ffffff; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(220,38,38,0.5);" title="Final Destination">🏁</div>`,
+                            iconSize: [28, 28],
+                            iconAnchor: [14, 14]
+                        });
+
+                        popupContent = `
+                            <strong>🏁 Final Destination: ${s.stop_name}</strong><br>
+                            <span style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:bold; display:inline-block; margin:4px 0;">Final Destination</span><br>
+                            📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}<br>
+                            🗺️ <em>${route.route_name}</em>
+                            ${arrivalText}
+                        `;
+                    } else if (isStart) {
+                        // Start point & Student Pickup Stop #1
+                        pickupCounter++;
+                        stopIcon = L.divIcon({
+                            className: 'stop-marker-start',
+                            html: `<div style="background:#16a34a; color:#ffffff; font-weight:bold; font-size:11px; width:26px; height:26px; border-radius:50%; border:3px solid #ffffff; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(22,163,74,0.5);" title="Start Point & Pickup Stop 1">🚩1</div>`,
+                            iconSize: [26, 26],
+                            iconAnchor: [13, 13]
+                        });
+
+                        popupContent = `
+                            <strong>🚩 START: ${s.stop_name}</strong><br>
+                            <span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:bold; display:inline-block; margin:4px 0;">Route Origin & Student Pickup Stop #1</span><br>
+                            📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}<br>
+                            🗺️ <em>${route.route_name}</em>
+                            ${arrivalText}
+                        `;
+                    } else {
+                        // Intermediate Student Pickup Stop (numbered #2, #3, etc.)
+                        pickupCounter++;
+                        stopIcon = L.divIcon({
+                            className: 'stop-marker-numbered',
+                            html: `<div style="background:#ffffff; color:#2563eb; font-weight:bold; font-size:11px; width:22px; height:22px; border-radius:50%; border:3px solid #2563eb; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 4px rgba(0,0,0,0.25);" title="Student Pickup Stop #${pickupCounter}">#${pickupCounter}</div>`,
+                            iconSize: [22, 22],
+                            iconAnchor: [11, 11]
+                        });
+
+                        popupContent = `
+                            <strong>🚏 Stop ${s.stop_order}: ${s.stop_name}</strong><br>
+                            <span style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:bold; display:inline-block; margin:4px 0;">Student Pickup Stop #${pickupCounter}</span><br>
+                            📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}<br>
+                            🗺️ <em>${route.route_name}</em>
+                            ${arrivalText}
+                        `;
+                    }
+
+                    L.marker([lat, lng], { icon: stopIcon })
+                        .bindPopup(popupContent)
+                        .addTo(routeLayer);
+                });
+
+                // 5. Fit map bounds to the route
+                map.fitBounds(roadPolyline.getBounds(), { padding: [40, 40] });
+
+                if (info) {
+                    if (waypointCount > 0) {
+                        info.textContent = `${route.route_name} — ${pickupCount} student pickups, ${waypointCount} waypoints, 1 destination (${routeSummary})`;
+                    } else {
+                        const stopWord = sorted.length === 1 ? 'stop' : 'stops';
+                        info.textContent = `${route.route_name} — ${sorted.length} ${stopWord} (${routeSummary})`;
+                    }
+                }
+
+                // 6. Refresh Arrival Information & ETA board
+                refreshEtaBoard(routeId);
+
+            } catch (err) {
+                console.error('Failed to draw route on map:', err);
+                if (currentReqId === activeRouteRequestId && info) {
+                    info.textContent = 'Error loading route.';
+                }
+            }
+        }
+
+        // Initialize Authentication and Dashboard on load
+        window.addEventListener("DOMContentLoaded", () => {
+            initAuth();
+            loadInitialVehicles();
+            loadRoutesIntoSelector();
+        });
+    </script>
+
+</body>
+
+</html>
